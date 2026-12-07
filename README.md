@@ -15,6 +15,14 @@
 
 ## Установка
 
+macOS и Linux с Homebrew — зависимости поставятся сами:
+
+```sh
+brew install ynoqpx/tap/musicli
+```
+
+Или из git:
+
 ```sh
 git clone https://github.com/ynoqpx/musicli ~/.local/src/musicli
 ~/.local/src/musicli/install.sh
@@ -92,7 +100,7 @@ scripts/sandbox        # плеер на отдельных данных, тво
 **musiCLI** is a terminal music player for YouTube Music: search, favorites with offline cache, search history.
 No account, no server: `mpv` + `yt-dlp` + `fzf` glued with zsh. The UI is in Russian.
 
-Install: `git clone https://github.com/ynoqpx/musicli ~/.local/src/musicli && ~/.local/src/musicli/install.sh`.
+Install: `brew install ynoqpx/tap/musicli`, or `git clone https://github.com/ynoqpx/musicli ~/.local/src/musicli && ~/.local/src/musicli/install.sh`.
 Needs zsh, mpv, yt-dlp, fzf ≥ 0.63, jq, curl and deno (or node/bun) for yt-dlp. Linux and macOS.
 
 Tabs: Alt+1 favorites, Alt+2 search, Alt+3 history (also Alt+←/→, Tab, mouse click).
