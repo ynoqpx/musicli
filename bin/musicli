@@ -1,0 +1,235 @@
+#!/bin/zsh
+# musiCLI — терминальный музыкальный плеер: поиск по YouTube Music, избранное с офлайн-кешем, история.
+# Вкладки: Alt+1 избранное · Alt+2 поиск · Alt+3 история (Alt+←/→, Tab, клик по шапке).
+# `musicli help` — команды.
+: ${MUSICLI_ROOT:=${0:A:h:h}}; . "$MUSICLI_ROOT/lib/env.zsh"
+umask 077
+L="$MUSICLI_ROOT/lib"; S="$MUSICLI_HOME"; R="$MUSICLI_RUN"
+FAV="$L/fav.sh"; IPC="$L/ipc"; SOCK="$MUSICLI_SOCK"; NOW="$MUSICLI_NOW"
+HIST="$S/history.txt"; RES="$S/search"; mkdir -p "$RES"
+MAXN=200                                  # сколько треков искать (как в ytm)
+self="${0:A}"; qself=${(qq)self}
+
+# Состояние окна — своё у каждого окна (можно держать несколько плееров открытыми)
+U="$MUSICLI_UI"
+MODEF="$U/mode" QF="$U/q" MSG="$U/msg" SPEC="$U/spec" CUR="$U/cur" CURQ="$U/curq" FSOCK="$U/fzf.sock"
+
+die() { print -u2 -- "musicli: $*"; exit 1; }
+qhash() { if (( $+commands[md5sum] )); then print -rn -- "$1" | md5sum | cut -c1-16; else print -rn -- "$1" | md5 -q | cut -c1-16; fi; }
+getmode() { local m; m=$(<"$MODEF" 2>/dev/null); [[ $m == (fav|res|hist) ]] && print -r -- $m || print -r -- fav; }
+fzf_post() { curl -s --max-time 1 --unix-socket "$FSOCK" -XPOST http://localhost -d "$1" >/dev/null 2>&1; }
+mpvcmd() { # аргументы → JSON-команда mpv; числа и true/false — как JSON
+  jq -cn '{command: ($ARGS.positional | map(if test("^-?[0-9]+(\\.[0-9]+)?$") then tonumber elif . == "true" then true elif . == "false" then false else . end))}' --args "$@" \
+    | "$IPC" "$SOCK" >/dev/null 2>&1; }
+mpvget() { print -r -- "{\"command\":[\"get_property\",\"$1\"]}" | "$IPC" "$SOCK" 2>/dev/null | jq -r '.data // empty'; }
+
+TABS=(fav res hist)
+tablabel() { case $1 in fav) print -r -- "$I_FAV избранное";; res) print -r -- "$I_FIND поиск";; hist) print -r -- "$I_HIST история";; esac; }
+header() { # «[1 ♥ избранное]   2 ⌕ поиск    3 ◷ история   · сообщение»; ширина вкладки = метка + 6
+  local out="" k n=0
+  for k in $TABS; do (( n++ ))
+    if [[ $k == $1 ]]; then out+="[$n $(tablabel $k)]  "; else out+=" $n $(tablabel $k)   "; fi
+  done
+  [[ -n $2 ]] && out+="· $2"
+  print -r -- "$out"
+}
+
+# ---------- списки ----------
+list_cur() { [[ -s $CUR ]] && "$FAV" mark < "$CUR"; return 0; }
+
+hist_add() { # $1 = запрос, $2 = сколько треков
+  [[ -n $1 ]] || return 0
+  { print -r -- "$1 ::: $(date +%s) ::: $2"
+    [[ -f $HIST ]] && Q="$1" awk -F' ::: ' '$1!=ENVIRON["Q"]' "$HIST"; } | head -200 > "$HIST.tmp" && mv "$HIST.tmp" "$HIST"
+}
+hist_list() { # «запрос · N тр. · возраст ::: запрос»
+  [[ -s $HIST ]] || { print -r -- "(история пуста: здесь появятся поиски, из которых ты что-то слушал) ::: "; return; }
+  NOW_=$(date +%s) awk -F' ::: ' '{a=ENVIRON["NOW_"]-$2; if(a<3600)s=int(a/60)"м"; else if(a<86400)s=int(a/3600)"ч"; else s=int(a/86400)"д";
+    printf "%s  ·  %s тр.  ·  %s назад ::: %s\n",$1,$3,s,$1}' "$HIST"
+}
+
+spinner() { # $1 = запрос. Анимация в шапке; сама останавливается, если поиск прервали (набрал дальше)
+  local owner=$$ i=0 fr=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+  [[ $MUSICLI_ICONS == ascii ]] && fr=('|' '/' '-' '\\')
+  while kill -0 $owner 2>/dev/null; do
+    fzf_post "change-header:$(header res "${fr[i % $#fr + 1]} ищу «$1»…")"; (( i++ )); sleep 0.12
+  done
+  fzf_post "transform-header($qself header-now)"
+}
+
+search() { # $1 = запрос, $2 = force. Как в ytm: один запрос на 200 треков, результаты кешируются.
+  local q="$1" f
+  (( ${#q} < 2 )) && { list_cur; return; }
+  f="$RES/$(qhash "$q").txt"
+  print -rn -- "$q" > "$CURQ"
+  if [[ $2 == force || ! -s $f ]]; then
+    spinner "$q" &!                                               # крутится в шапке, пока идёт поиск
+    "$L/ytmusic.sh" "$q" $MAXN > "$f.tmp"
+    kill $! 2>/dev/null; fzf_post "transform-header($qself header-now)"
+    if [[ -s $f.tmp ]]; then mv "$f.tmp" "$f"; else rm -f "$f.tmp"; fi
+    rm -f -- $RES/*.txt(N.om[301,-1]) $RES/*.tmp(N.mh+1)          # кеш поиска: последние 300 запросов
+  fi
+  [[ -s $f ]] || { rm -f "$CUR"; print -r -- "(по запросу «$q» ничего не нашлось или нет сети) ::: "; return; }
+  cp "$f" "$CUR"; list_cur
+}
+
+list_now() { case $(getmode) in fav) "$FAV" list;; res) list_cur;; hist) hist_list;; esac }
+
+goto() { # $1 = вкладка; печатает действия fzf. Набранный текст переносится в новую вкладку.
+  local m="$1" p
+  print -r -- $m > "$MODEF"; print -rn -- "$FZF_QUERY" > "$QF"; : > "$MSG"
+  p="$(tablabel $m)"; p="${p%% *} > "
+  case $m in
+    fav)  print -r -- FAV > "$SPEC";    print -r -- "enable-search+unbind(change)+change-prompt($p)+transform-header($qself header-now)+reload-sync($qself list-now)" ;;
+    res)  print -r -- "$CUR" > "$SPEC"; print -r -- "disable-search+rebind(change)+change-prompt($p)+transform-header($qself header-now)+reload($qself search-current)" ;;
+    hist) print -r -- NONE > "$SPEC";   print -r -- "enable-search+unbind(change)+change-prompt($p)+transform-header($qself header-now)+reload-sync($qself list-now)" ;;
+  esac
+}
+
+# ---------- плеер ----------
+start_mpv() {
+  mpv_alive() { print -r -- '{"command":["get_property","mpv-version"]}' | "$IPC" "$SOCK" >/dev/null; }   # код выхода ipc, не jq
+  if [[ -S $SOCK ]] && ! mpv_alive; then rm -f "$SOCK"; fi                  # мёртвый сокет от упавшего mpv
+  if [[ ! -S $SOCK ]]; then
+    # --no-config: не зависим от чужого mpv.conf. Свои опции: MUSICLI_MPV_ARGS="--volume=50 ..."
+    mpv --idle --no-config --no-video --no-terminal --force-window=no --ytdl-format='bestaudio/best' --volume=70 \
+        --loop-playlist=inf --prefetch-playlist=yes ${=MUSICLI_MPV_ARGS} \
+        --input-ipc-server="$SOCK" </dev/null >/dev/null 2>&1 &!
+    local i; for i in {1..30}; do [[ -S $SOCK ]] && break; sleep 0.1; done
+    [[ -S $SOCK ]] && mpv_alive || die "mpv не запустился (проверь: musicli doctor)"
+    chmod 600 "$SOCK"
+  fi
+  [[ -s $NOW ]] || print -r -- "(ничего)" > "$NOW"
+}
+
+run() {
+  [[ -t 0 && -t 1 ]] || die "нужен терминал"
+  start_mpv
+  local d p; for d in $R/ui.*(N/); do                           # хвосты окон, закрытых аварийно
+    p=$(<$d/pid 2>/dev/null); [[ -n $p ]] && kill -0 $p 2>/dev/null || rm -rf -- "$d"
+  done
+  U=$(mktemp -d "$R/ui.XXXXXX") || die "не создать $R/ui.*"; export MUSICLI_UI=$U
+  MODEF="$U/mode" QF="$U/q" MSG="$U/msg" SPEC="$U/spec" CUR="$U/cur" CURQ="$U/curq" FSOCK="$U/fzf.sock"
+  print -r -- $$ > "$U/pid"; : > "$MSG"; : > "$QF"
+
+  local m=fav; [[ -s ${MUSICLI_FAV:-$S/favorites.txt} ]] || m=res     # избранного нет — сразу поиск
+  print -r -- $m > "$MODEF"
+  local prompt="$(tablabel $m)"; prompt="${prompt%% *} > " dis="" unb="unbind(change)"
+  if [[ $m == fav ]]; then print -r -- FAV > "$SPEC"; else print -r -- "$CUR" > "$SPEC"; dis="--disabled"; unb="rebind(change)"; fi
+  "$L/ticker.sh" "$FSOCK" $$ "$SPEC" </dev/null >/dev/null 2>&1 &!
+  ticker=$!
+
+  local q=$qself
+  list_now | fzf $dis --with-shell='sh -c' --height=100% --delimiter=' ::: ' --with-nth='{1}' \
+      --layout=reverse --header-first --tiebreak=index --no-multi \
+      --listen="$FSOCK" --prompt="$prompt" --header="$(header $m)" \
+      --footer="enter играть · alt+1/2/3 вкладки · ctrl-l $I_FAV · space пауза · alt+n/p трек · ctrl-r $I_REP · shift+←/→ перемотка · alt+↑/↓ громкость · ctrl-x стоп · ctrl-q выход" \
+      --preview="${(qq)L}/status.sh" --preview-window=up,2,border-bottom \
+      --bind "start:$unb" \
+      --bind "change:reload:sleep 0.7; $q search {q}" \
+      --bind "enter:transform:$q enter {}" --bind "double-click:transform:$q enter {}" \
+      --bind "alt-1:transform:$q go fav" --bind "alt-2:transform:$q go res" --bind "alt-3:transform:$q go hist" \
+      --bind "alt-right:transform:$q next-tab" --bind "alt-left:transform:$q prev-tab" \
+      --bind "tab:transform:$q next-tab" --bind "btab:transform:$q prev-tab" \
+      --bind "click-header:transform:$q click" \
+      --bind "ctrl-l:transform:$q like {}" \
+      --bind "ctrl-s:reload:$q search-force {q}" \
+      --bind "space:transform:$q space" \
+      --bind "ctrl-p:execute-silent($q pause)+refresh-preview" \
+      --bind "alt-n:execute-silent($q next)+refresh-preview" \
+      --bind "alt-p:execute-silent($q prev)+refresh-preview" \
+      --bind "ctrl-r:execute-silent($q mpv cycle-values loop-file inf no)+refresh-preview" \
+      --bind "shift-right:execute-silent($q mpv seek 10)+refresh-preview" \
+      --bind "shift-left:execute-silent($q mpv seek -10)+refresh-preview" \
+      --bind "alt-up:execute-silent($q mpv add volume 5)+refresh-preview" \
+      --bind "alt-down:execute-silent($q mpv add volume -5)+refresh-preview" \
+      --bind "ctrl-x:execute-silent($q ui-stop)+refresh-preview" \
+      --bind "ctrl-q:abort" > /dev/null
+  return 0
+}
+
+usage() { cat <<U
+musiCLI $(<$MUSICLI_ROOT/VERSION) — музыка из YouTube Music в терминале
+
+  musicli                 открыть плеер (Ctrl-Q закрывает окно, музыка играет дальше)
+  musicli pause | next | prev    управление из любого места (удобно на хоткеи)
+  musicli now             что сейчас играет (одна строка, для статус-бара)
+  musicli stop            остановить музыку и закрыть фоновый mpv
+  musicli sync            докачать всё избранное для офлайна
+  musicli import FILE [DIR]      влить избранное из файла (формат ytm) и скачанное из DIR
+  musicli doctor          проверить зависимости
+  musicli paths           где лежат данные
+  musicli version
+
+В плеере: Alt+1 избранное · Alt+2 поиск · Alt+3 история (или Alt+←/→, Tab, клик по шапке).
+U
+}
+
+doctor() {
+  local ok=1 c
+  for c in zsh mpv yt-dlp fzf jq curl; do
+    if (( $+commands[$c] )); then print "  ok   $c"; else print "  НЕТ  $c"; ok=0; fi
+  done
+  if (( $+commands[deno] || $+commands[node] || $+commands[bun] )); then print "  ok   js-движок для yt-dlp"
+  else print "  НЕТ  deno (или node/bun): без него yt-dlp часто не может играть YouTube"; ok=0; fi
+  if (( $+commands[fzf] )) && ! fzf --version | awk '{split($1,v,"."); exit !(v[1]>0 || v[2]>=63)}'; then
+    print "  fzf $(fzf --version | cut -d' ' -f1) слишком старый, нужен 0.63+ (https://github.com/junegunn/fzf/releases)"; ok=0
+  fi
+  (( ok )) && print "всё на месте" || { print "чего-то не хватает, см. README"; return 1; }
+}
+
+need_ui() { [[ -n $U && -d $U ]] || die "это внутренняя команда окна плеера"; }
+
+case "$1" in
+  # --- внутреннее: вызывается из fzf ---
+  header-now)     need_ui; header "$(getmode)" "$(<"$MSG" 2>/dev/null)" ;;
+  list-now)       need_ui; list_now ;;
+  search)         need_ui; [[ $(getmode) == res ]] && search "$2" || list_now ;;
+  search-force)   need_ui; [[ $(getmode) == res ]] && search "$2" force || list_now ;;
+  search-current) need_ui; search "$(<"$QF")" ;;
+  query-now)      need_ui; print -rn -- "$(<"$QF")" ;;
+  go)             need_ui; [[ $(getmode) == $2 ]] || goto "$2" ;;
+  next-tab|prev-tab)
+                  need_ui; i=${TABS[(ie)$(getmode)]}
+                  [[ $1 == next-tab ]] && i=$(( i % 3 + 1 )) || i=$(( (i + 1) % 3 + 1 ))
+                  goto ${TABS[i]} ;;
+  click)          # шапка разбита по " ::: ", поэтому «слово» fzf — вся строка; считаем вкладку по колонке
+                  need_ui; col=${FZF_CLICK_HEADER_COLUMN:-0} x=0
+                  for k in $TABS; do x=$(( x + ${#$(tablabel $k)} + 6 ))
+                    if (( col >= 1 && col <= x )); then [[ $(getmode) == $k ]] || goto $k; break; fi
+                  done ;;
+  enter)          need_ui
+                  case $(getmode) in
+                    fav) "$L/play.sh" "$2" FAV; print refresh-preview ;;
+                    res) "$L/play.sh" "$2" "$CUR"
+                         [[ ${2##* ::: } =~ '^[A-Za-z0-9_-]{11}$' ]] && hist_add "$(<"$CURQ" 2>/dev/null)" "$(wc -l < "$CUR" | tr -d ' ')"
+                         print refresh-preview ;;
+                    hist) rq="${2##* ::: }"
+                          [[ -n $rq ]] && print -r -- "$(FZF_QUERY="$rq" goto res)+transform-query($qself query-now)" ;;
+                  esac ;;
+  like)           need_ui; [[ $(getmode) == hist ]] && exit 0
+                  "$FAV" toggle "$2" > "$MSG"
+                  print -r -- "transform-header($qself header-now)+reload-sync($qself list-now)" ;;
+  space)          if [[ -z $FZF_QUERY ]]; then mpvcmd cycle pause; print refresh-preview; else print "put( )"; fi ;;
+  ui-stop)        mpvcmd stop; print -r -- "(остановлено)" > "$NOW" ;;
+  mpv)            shift; mpvcmd "$@" ;;
+  # --- для людей ---
+  _start-mpv)     start_mpv ;;
+  "")             # ловушки — на уровне скрипта: внутри функции zsh не вызывает EXIT при выходе по сигналу
+                  ticker=""; trap '[[ -n $ticker ]] && kill $ticker 2>/dev/null; [[ $U == $R/ui.* ]] && rm -rf -- "$U"' EXIT
+                  trap 'exit 1' INT HUP TERM
+                  run ;;
+  pause)          mpvcmd cycle pause ;;
+  next)           mpvcmd playlist-next ;;
+  prev)           mpvcmd playlist-prev ;;
+  now)            [[ -S $SOCK ]] && t=$(mpvget media-title) && [[ -n $t && $(mpvget idle-active) != true ]] || exit 1
+                  [[ $(mpvget pause) == true ]] && print -r -- "$I_PAUSE $t" || print -r -- "$I_PLAY $t" ;;
+  stop)           mpvcmd quit; rm -f "$SOCK" "$NOW"; print "плеер остановлен" ;;
+  sync)           "$FAV" sync ;;
+  import)         [[ -n $2 ]] || die "musicli import FILE [DIR]"; "$FAV" import "$2" "$3" ;;
+  doctor)         doctor ;;
+  paths)          print "код:     $MUSICLI_ROOT"; print "данные:  $MUSICLI_HOME"; print "рантайм: $MUSICLI_RUN" ;;
+  version|-v|--version) print -r -- "musicli $(<$MUSICLI_ROOT/VERSION)" ;;
+  help|-h|--help) usage ;;
+  *)              usage >&2; exit 1 ;;
+esac

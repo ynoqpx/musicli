@@ -1,0 +1,13 @@
+#!/bin/zsh
+# ipc SOCKET — отправить команды (JSON, по одной на строку stdin) в IPC-сокет mpv и напечатать ответы.
+# Без socat/nc: zsh умеет unix-сокеты сам. Код выхода 1, если mpv не слушает.
+zmodload zsh/net/socket || exit 1
+zsocket "$1" 2>/dev/null || exit 1
+fd=$REPLY; n=0
+while IFS= read -r l; do [[ -n $l ]] && { print -r -u $fd -- "$l"; (( n++ )); }; done
+# у каждого ответа mpv есть поле "error"; события (без него) пропускаем
+got=0
+while (( got < n )) && IFS= read -t 2 -r -u $fd line; do
+  [[ $line == *'"error":'* ]] && { print -r -- "$line"; (( got++ )); }
+done
+exec {fd}>&-

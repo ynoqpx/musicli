@@ -1,0 +1,8 @@
+# данные живут в ~/.local/share/musicli, но на всякий случай
+favorites.txt*
+history.txt*
+cache/
+search/
+*.sock
+*.tmp
+*.bak*
