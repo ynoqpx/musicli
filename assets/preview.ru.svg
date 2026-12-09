@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="760" height="300" viewBox="0 0 760 300" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14">
+  <rect width="760" height="300" rx="10" fill="#0b1020"/>
+  <rect x="0.5" y="0.5" width="759" height="299" rx="10" fill="none" stroke="#24304a"/>
+  <circle cx="22" cy="20" r="6" fill="#d0614f"/><circle cx="42" cy="20" r="6" fill="#e8c66a"/><circle cx="62" cy="20" r="6" fill="#8db87a"/>
+  <text x="380" y="25" fill="#5d6a85" text-anchor="middle" font-size="12">musicli</text>
+  <line x1="0" y1="40" x2="760" y2="40" stroke="#1c2540"/>
+  <text x="24" y="70" fill="#eef1f7"><tspan fill="#e8c66a">▶</tspan>  Portishead — Glory Box  <tspan fill="#5d6a85">(1/200)</tspan></text>
+  <line x1="24" y1="88" x2="210" y2="88" stroke="#e8c66a" stroke-width="3"/>
+  <circle cx="212" cy="88" r="5" fill="#f5d98a"/>
+  <line x1="218" y1="88" x2="520" y2="88" stroke="#24304a" stroke-width="2"/>
+  <text x="536" y="93" fill="#c9cfdc">01:42 / 05:01   <tspan fill="#5f8ccf">♪ 70%</tspan></text>
+  <line x1="0" y1="108" x2="760" y2="108" stroke="#1c2540"/>
+  <rect x="18" y="118" width="150" height="24" rx="2" fill="#131a2e" stroke="#e8c66a"/>
+  <text x="28" y="135" fill="#e8c66a">1 ♥ избранное</text>
+  <text x="192" y="135" fill="#5d6a85">2 ⌕ поиск</text>
+  <text x="320" y="135" fill="#5d6a85">3 ◷ история</text>
+  <text x="24" y="170" fill="#e8c66a">♥ &gt;<tspan fill="#eef1f7"> |</tspan></text>
+  <rect x="18" y="182" width="724" height="24" fill="#131a2e"/>
+  <rect x="18" y="182" width="3" height="24" fill="#e8c66a"/>
+  <text x="30" y="199" fill="#eef1f7"><tspan fill="#d0614f">♥</tspan> <tspan fill="#4fb0a5">⤓</tspan> Portishead — Glory Box</text>
+  <text x="30" y="225" fill="#c9cfdc"><tspan fill="#d0614f">♥</tspan> <tspan fill="#4fb0a5">⤓</tspan> Massive Attack — Teardrop</text>
+  <text x="30" y="251" fill="#c9cfdc"><tspan fill="#d0614f">♥</tspan>   Radiohead — Creep</text>
+  <line x1="0" y1="270" x2="760" y2="270" stroke="#1c2540"/>
+  <text x="24" y="289" fill="#5d6a85" font-size="12">enter играть · alt+1/2/3 вкладки · alt+l english · ctrl-l ♥ · space пауза · ctrl-q выход</text>
+</svg>

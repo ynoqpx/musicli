@@ -16,9 +16,6 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 
 <p align="center"><img src="assets/preview.svg" alt="musiCLI: favorites tab" width="760"></p>
 
-> [!NOTE]
-> The interface is in Russian for now. The keys and commands below are all you need.
-
 ## Contents
 
 - [Features](#features)
@@ -35,6 +32,7 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 - **Offline favorites.** Ctrl-L saves a track as `Artist — Title` and downloads it in the background (⤓). Downloaded tracks play from disk, no network needed.
 - **Instant repeat searches.** Up to 200 tracks per query; the last 300 queries are cached.
 - **Music keeps playing** after you close the window. One background `mpv` per user; open as many windows as you like.
+- **English and Russian UI.** Press Alt+L to switch on the fly; the choice is remembered.
 - **Scriptable:** `musicli pause | next | prev | now` for hotkeys and status bars (waybar, polybar, tmux).
 - **Small and private:** about 500 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
 
@@ -86,6 +84,7 @@ Run `musicli`. Switch tabs with **Alt+1 / Alt+2 / Alt+3**, `Alt+←/→`, `Tab`,
 | `Shift+←/→` | seek ±10 s |
 | `Alt+↑/↓` | volume |
 | `Ctrl-S` | search again, bypassing the cache |
+| `Alt+L` | switch language: English ⇄ Russian |
 | `Ctrl-X` | stop |
 | `Ctrl-Q` / `Esc` | close the window (music keeps playing) |
 
@@ -97,6 +96,7 @@ musicli pause | next | prev     control playback without a window
 musicli now                     current track as one line (▶ / ❚❚)
 musicli stop                    stop music and quit the background mpv
 musicli sync                    download all favorites for offline, fill in missing artists
+musicli lang [en|ru|auto]       interface language (auto = follow the system locale)
 musicli import FILE [DIR]       merge favorites from a file, plus downloaded tracks from DIR
 musicli doctor | paths | version
 ```
@@ -132,6 +132,10 @@ Everything is set with environment variables:
 | `MUSICLI_RUN` | runtime folder for sockets (default `$XDG_RUNTIME_DIR/musicli`) |
 | `MUSICLI_MPV_ARGS` | extra mpv options, e.g. `--volume=50` |
 | `MUSICLI_ICONS=ascii` | plain ASCII if your font lacks ♥ ⤓ ▶ ❚❚ ■ ↻ ♪ ⌕ ◷ |
+| `MUSICLI_LANG` | `en` or `ru`; overrides `musicli lang` and the locale |
+
+The language is picked in this order: `MUSICLI_LANG`, then the choice saved by `musicli lang` / Alt+L
+(in `~/.config/musicli/lang`), then the system locale (`ru_*` gives Russian). English otherwise.
 
 ## Development
 
@@ -145,6 +149,7 @@ bin/musicli       the window (fzf) and CLI commands
 lib/ytmusic.sh    search      lib/fav.sh      favorites, offline cache, artist lookup
 lib/play.sh       queue       lib/status.sh   now-playing line
 lib/ticker.sh     background refresh          lib/ipc   mpv socket client in pure zsh
+lib/lang.zsh      UI texts (en, ru) and language choice
 ```
 
 ## License

@@ -1,4 +1,4 @@
-# данные живут в ~/.local/share/musicli, но на всякий случай
+# data lives in ~/.local/share/musicli, this is just in case
 favorites.txt*
 history.txt*
 cache/

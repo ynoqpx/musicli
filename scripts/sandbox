@@ -1,6 +1,6 @@
 #!/bin/sh
-# musiCLI в песочнице: отдельные данные и mpv, твоё настоящее избранное не трогается.
-# Данные песочницы: /tmp/musicli-sandbox. Без звука: MUSICLI_MPV_ARGS=--ao=null scripts/sandbox
+# musiCLI in a sandbox: separate data and mpv, your real favorites stay untouched.
+# Sandbox data: /tmp/musicli-sandbox. Silent: MUSICLI_MPV_ARGS=--ao=null scripts/sandbox
 root=$(cd "$(dirname "$0")/.." && pwd)
 export MUSICLI_HOME="${MUSICLI_HOME:-/tmp/musicli-sandbox/home}"
 export MUSICLI_RUN="${MUSICLI_RUN:-/tmp/musicli-sandbox/run}"

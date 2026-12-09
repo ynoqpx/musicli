@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Фон окна: раз в секунду обновляет строку состояния, а когда mpv сам перешёл к следующему
-# треку — один раз ставит на него курсор (дальше курсор твой, пока не сменится трек). Если избранное изменилось
-# (например, дописался исполнитель после ♥) — перерисовывает вкладку избранного.
-#   ticker.sh <сокет fzf> <pid окна> <файл, где записан текущий список: путь | FAV | NONE>
+# Window background job: refreshes the status line every second; when mpv moves on to the next track
+# by itself, puts the cursor on it once (after that the cursor is yours until the track changes). When the
+# favorites file changes (e.g. the artist arrived after ♥), redraws the favorites tab.
+#   ticker.sh <fzf socket> <window pid> <file naming the current list: path | FAV | NONE>
 : ${MUSICLI_ROOT:=${0:A:h:h}}; . "$MUSICLI_ROOT/lib/env.zsh"
 fsock="$1"; owner="$2"; specf="$3"; last=""
 favf="${MUSICLI_FAV:-$MUSICLI_HOME/favorites.txt}"; zmodload -F zsh/stat b:zstat
@@ -10,7 +10,7 @@ fmtime() { local -a t; zstat -A t +mtime -- "$favf" 2>/dev/null && print -r -- $
 favm=$(fmtime)
 fzf_post() { curl -s --max-time 1 --unix-socket "$fsock" -XPOST http://localhost -d "$1" >/dev/null 2>&1; }
 while sleep 1; do
-  kill -0 "$owner" 2>/dev/null || exit 0                 # окно закрыли (в т.ч. крестиком) — выходим
+  kill -0 "$owner" 2>/dev/null || exit 0                 # the window is gone (closed in any way): exit
   [[ -S $fsock ]] || continue
   fzf_post 'refresh-preview'
   m=$(fmtime)
@@ -20,10 +20,10 @@ while sleep 1; do
   mpath=$(print -r -- '{"command":["get_property","path"]}' | "$MUSICLI_ROOT/lib/ipc" "$MUSICLI_SOCK" 2>/dev/null | jq -r '.data // empty' 2>/dev/null)
   id=""; [[ $mpath =~ '([A-Za-z0-9_-]{11})(\.[a-z0-9]+)?$' ]] && id=$match[1]
   [[ -z $id || $id == $last ]] && continue
-  # ищем трек в том, что fzf показывает сейчас (с учётом фильтра; во вкладке поиска строка запроса
-  # всегда занята текстом поиска, поэтому смотрим на сам список, а не на запрос)
+  # look for the track in what fzf shows right now (filter included; in the search tab the query line
+  # always holds the search text, so we look at the list itself, not at the query)
   n=$(curl -s --max-time 1 --unix-socket "$fsock" "http://localhost?limit=100000" 2>/dev/null \
       | jq -r --arg id " ::: $id" '[.matches[].text | endswith($id)] | index(true) // empty' 2>/dev/null)
-  [[ -n $n ]] || continue                                 # трека в списке нет (грузится/отфильтрован) — через секунду ещё раз
+  [[ -n $n ]] || continue                                 # not in the list (loading or filtered out): retry in a second
   fzf_post "pos($(( n + 1 )))" && last=$id
 done

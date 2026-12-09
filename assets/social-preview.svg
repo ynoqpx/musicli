@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1280" height="640" viewBox="0 0 1280 640" font-family="'JetBrainsMono Nerd Font','JetBrains Mono',monospace">
+  <defs>
+    <radialGradient id="glow" cx="78%" cy="30%" r="60%">
+      <stop offset="0" stop-color="#e8c66a" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#e8c66a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="640" fill="#0b1020"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+  <!-- left: title -->
+  <text x="80" y="250" font-size="96" font-weight="bold" fill="#eef1f7">musi<tspan fill="#e8c66a">CLI</tspan></text>
+  <text x="84" y="312" font-size="30" fill="#c9cfdc">YouTube Music in your terminal</text>
+  <text x="84" y="372" font-size="22" fill="#5d6a85">search · offline favorites · history</text>
+  <text x="84" y="406" font-size="22" fill="#5d6a85">mpv + yt-dlp + fzf, a bit of zsh</text>
+  <g font-size="20">
+    <rect x="84" y="454" width="96" height="36" rx="3" fill="none" stroke="#24304a"/><text x="132" y="478" fill="#4fb0a5" text-anchor="middle">linux</text>
+    <rect x="192" y="454" width="96" height="36" rx="3" fill="none" stroke="#24304a"/><text x="240" y="478" fill="#5f8ccf" text-anchor="middle">macos</text>
+    <rect x="300" y="454" width="84" height="36" rx="3" fill="none" stroke="#24304a"/><text x="342" y="478" fill="#c4879a" text-anchor="middle">MIT</text>
+  </g>
+  <text x="84" y="570" font-size="20" fill="#5d6a85">github.com/ynoqpx/musicli</text>
+  <!-- right: terminal -->
+  <g transform="translate(640,150)" font-size="17" font-family="'DejaVu Sans Mono',monospace">
+    <rect width="570" height="340" rx="10" fill="#131a2e" stroke="#24304a"/>
+    <circle cx="22" cy="20" r="6" fill="#d0614f"/><circle cx="42" cy="20" r="6" fill="#e8c66a"/><circle cx="62" cy="20" r="6" fill="#8db87a"/>
+    <line x1="0" y1="40" x2="570" y2="40" stroke="#1c2540"/>
+    <text x="24" y="76" fill="#eef1f7"><tspan fill="#e8c66a">▶</tspan>  Portishead — Glory Box</text>
+    <line x1="24" y1="98" x2="200" y2="98" stroke="#e8c66a" stroke-width="3"/>
+    <circle cx="202" cy="98" r="5" fill="#f5d98a"/>
+    <line x1="208" y1="98" x2="400" y2="98" stroke="#24304a" stroke-width="2"/>
+    <text x="414" y="104" fill="#c9cfdc">01:42<tspan fill="#5d6a85"> / 05:01</tspan></text>
+    <line x1="0" y1="122" x2="570" y2="122" stroke="#1c2540"/>
+    <rect x="18" y="134" width="64" height="28" rx="2" fill="#0b1020" stroke="#e8c66a"/>
+    <text x="30" y="154" fill="#e8c66a">1 ♥</text>
+    <text x="104" y="154" fill="#5d6a85">2 ⌕</text>
+    <text x="164" y="154" fill="#5d6a85">3 ◷</text>
+    <rect x="18" y="182" width="534" height="32" fill="#0b1020"/>
+    <rect x="18" y="182" width="3" height="32" fill="#e8c66a"/>
+    <text x="32" y="204" fill="#eef1f7"><tspan fill="#d0614f">♥</tspan> <tspan fill="#4fb0a5">⤓</tspan> Portishead — Glory Box</text>
+    <text x="32" y="242" fill="#c9cfdc"><tspan fill="#d0614f">♥</tspan> <tspan fill="#4fb0a5">⤓</tspan> Massive Attack — Teardrop</text>
+    <text x="32" y="276" fill="#c9cfdc"><tspan fill="#d0614f">♥</tspan>   Radiohead — Creep</text>
+    <text x="32" y="310" fill="#c9cfdc"><tspan fill="#d0614f">♥</tspan>   Air — La Femme d’Argent</text>
+  </g>
+</svg>

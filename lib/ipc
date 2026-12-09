@@ -1,11 +1,11 @@
 #!/bin/zsh
-# ipc SOCKET — отправить команды (JSON, по одной на строку stdin) в IPC-сокет mpv и напечатать ответы.
-# Без socat/nc: zsh умеет unix-сокеты сам. Код выхода 1, если mpv не слушает.
+# ipc SOCKET — send commands (JSON, one per stdin line) to the mpv IPC socket and print the replies.
+# No socat/nc needed: zsh speaks unix sockets itself. Exit code 1 if mpv is not listening.
 zmodload zsh/net/socket || exit 1
 zsocket "$1" 2>/dev/null || exit 1
 fd=$REPLY; n=0
 while IFS= read -r l; do [[ -n $l ]] && { print -r -u $fd -- "$l"; (( n++ )); }; done
-# у каждого ответа mpv есть поле "error"; события (без него) пропускаем
+# every mpv reply has an "error" field; events (without it) are skipped
 got=0
 while (( got < n )) && IFS= read -t 2 -r -u $fd line; do
   [[ $line == *'"error":'* ]] && { print -r -- "$line"; (( got++ )); }
