@@ -28,6 +28,14 @@ else
 fi
 export I_FAV I_CACHED I_PLAY I_PAUSE I_STOP I_VOL I_REP I_FIND I_HIST I_WAIT I_LIVE
 
+# Run a command in a new session, with no controlling terminal: nothing it starts (mpv, yt-dlp, deno)
+# can open /dev/tty and knock fzf's terminal out of raw mode. macOS has no setsid(1), perl does the same.
+detached() {
+  if (( $+commands[setsid] )); then setsid "$@"
+  elif (( $+commands[perl] )); then perl -MPOSIX -e 'unless (POSIX::setsid() > 0) { exit 0 if fork; POSIX::setsid() } exec @ARGV or die "exec $ARGV[0]: $!\n"' -- "$@"
+  else "$@"; fi
+}
+
 # UI language: msg KEY [ARGS] (texts and language choice live in lang.zsh)
 . "$MUSICLI_ROOT/lib/lang.zsh"
 

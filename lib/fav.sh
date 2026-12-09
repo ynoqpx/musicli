@@ -46,7 +46,7 @@ case "$1" in
       print -r -- "$line" >> "$F"
       # download in the background, fully detached from fzf; if the track was removed meanwhile, drop the file
       # and fill in the artist, so favorites show “Artist — Title”
-      ( download "$id" | setmeta "$id"; isfav "$id" || rm -f -- $C/$id.${~EXT}(N) ) </dev/null >/dev/null 2>&1 &!
+      detached "${0:A}" fetch "$id" </dev/null >/dev/null 2>&1 &!
       print -r -- "$I_FAV $(msg fav_added "$title")"
     fi ;;
   mark)
@@ -61,6 +61,9 @@ case "$1" in
       l=${lines[i]}; [[ -z $l ]] && continue
       if cached "${l##* ::: }" >/dev/null; then print -r -- "$I_FAV $I_CACHED $l"; else print -r -- "$I_FAV $l"; fi
     done ;;
+  fetch)  # internal: download one favorite and fill in its artist (started detached by toggle)
+    id="$2"; isid "$id" || exit 1
+    download "$id" | setmeta "$id"; isfav "$id" || rm -f -- $C/$id.${~EXT}(N) ;;
   cached) isid "$2" && cached "$2" ;;
   sync)
     total=0; got=0

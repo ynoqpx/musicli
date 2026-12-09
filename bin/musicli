@@ -93,7 +93,8 @@ start_mpv() {
   if [[ -S $SOCK ]] && ! mpv_alive; then rm -f "$SOCK"; fi                  # stale socket from a crashed mpv
   if [[ ! -S $SOCK ]]; then
     # --no-config: independent of the user's mpv.conf. Own options: MUSICLI_MPV_ARGS="--volume=50 ..."
-    mpv --idle --no-config --no-video --no-terminal --force-window=no --ytdl-format='bestaudio/best' --volume=70 \
+    # detached: mpv and what it runs (yt-dlp, deno) never get the terminal; music also survives closing it
+    detached mpv --idle --no-config --no-video --no-terminal --force-window=no --ytdl-format='bestaudio/best' --volume=70 \
         --loop-playlist=inf --prefetch-playlist=yes ${=MUSICLI_MPV_ARGS} \
         --input-ipc-server="$SOCK" </dev/null >/dev/null 2>&1 &!
     local i; for i in {1..30}; do [[ -S $SOCK ]] && break; sleep 0.1; done

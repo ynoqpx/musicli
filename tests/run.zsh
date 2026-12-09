@@ -90,6 +90,7 @@ python3 -c "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[
 check "stale socket is in place"    test -S $MUSICLI_RUN/mpv.sock
 $M _start-mpv
 check "mpv starts over a stale socket" eval 'print "{\"command\":[\"get_version\"]}" | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock >/dev/null'
+check "mpv has no controlling terminal" eval '[[ $(ps -o tty= -p $(pgrep -f "input-ipc-server=$MUSICLI_RUN/mpv.sock" | head -1) | tr -d " ") == "?"* ]]'
 get() { print -r -- "{\"command\":[\"get_property\",\"$1\"]}" | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock | jq -r '.data'; }
 check "ipc: exit 1 without mpv"     eval '! print "{}" | $ROOT/lib/ipc $T/nope.sock'
 $M enter "$(line 5)" >/dev/null
