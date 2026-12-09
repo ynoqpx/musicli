@@ -6,6 +6,7 @@ export MUSICLI_HOME=$T/home MUSICLI_RUN=$T/run MUSICLI_ICONS= MUSICLI_UI=$T/ui M
 export MUSICLI_MPV_ARGS="--ao=null --ytdl=no"
 mkdir -p $T/bin $MUSICLI_UI
 pass=0 fail=0
+zmodload zsh/datetime
 ok()  { (( pass++ )); print -r -- "  ok  $1"; }
 bad() { (( fail++ )); print -r -- "  FAIL $1"; [[ -n $2 ]] && print -r -- "       $2"; }
 check() { local name=$1; shift; if "$@"; then ok "$name"; else bad "$name"; fi; }
@@ -109,6 +110,16 @@ check "Space after Enter pauses"    eval '[[ $(FZF_ACTION=ignore FZF_QUERY=abc $
 $M mpv set_property pause true
 check "mpv: commands get through"   test "$(get pause)" = true
 check "now: what is playing"        eval '[[ $($M now) == "❚❚ "* ]]'
+# fzf leaves raw mode if a key's command runs over 1 s, then keys echo over the UI (macOS: mpv is slow
+# to answer while it opens a stream), so Enter and player keys must return fast even when mpv hangs
+python3 -c "import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(); c=s.accept(); time.sleep(10)" $T/slow.sock &
+slowpid=$!; sleep 0.3; print res > $MUSICLI_UI/mode
+typeset -F t0=$EPOCHREALTIME
+MUSICLI_SOCK=$T/slow.sock FZF_SOCK=x $M enter "$(line 5)" >/dev/null
+check "Enter returns fast while mpv hangs" eval "(( EPOCHREALTIME - t0 < 1 ))"
+t0=$EPOCHREALTIME; MUSICLI_SOCK=$T/slow.sock FZF_SOCK=x $M mpv seek 10
+check "player keys return fast while mpv hangs" eval "(( EPOCHREALTIME - t0 < 1 ))"
+kill $slowpid 2>/dev/null
 $M stop >/dev/null; sleep 0.3
 check "stop quits mpv"              test ! -S $MUSICLI_RUN/mpv.sock
 
