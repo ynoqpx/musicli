@@ -1,112 +1,154 @@
+<div align="center">
+
 # musiCLI
 
-Музыка из YouTube Music прямо в терминале: поиск, избранное с офлайн-кешем, история.
-Без аккаунта, без сервера, без браузера: `mpv` + `yt-dlp` + `fzf` и немного zsh.
+**YouTube Music in your terminal.** Search, favorites with an offline cache, and search history.<br>
+No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zsh.
 
-```
- ▶  Glory Box  (1/200)
- ━━━━━━━━━━━●──────────────────────────────  01:42 / 05:01   ♪ 70%
-   1 ♥ избранное   [2 ⌕ поиск]   3 ◷ история
- ⌕ > portishead
- > ♥ ⤓ Glory Box
-     Wandering Star
-     Roads
-```
+[![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
+![Version](https://img.shields.io/badge/version-0.1.0-5f8ccf?style=flat-square)
+![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
+![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
-## Установка
+**English** · [Русский](README.ru.md)
 
-macOS и Linux с Homebrew — зависимости поставятся сами:
+</div>
+
+<p align="center"><img src="assets/preview.svg" alt="musiCLI: favorites tab" width="760"></p>
+
+> [!NOTE]
+> The interface is in Russian for now. The keys and commands below are all you need.
+
+## Contents
+
+- [Features](#features)
+- [Install](#install)
+- [Usage](#usage)
+- [How it works](#how-it-works)
+- [Configuration](#configuration)
+- [Development](#development)
+- [License](#license)
+
+## Features
+
+- **Three tabs in one window:** ♥ favorites, ⌕ online search, ◷ history. Your query carries over between tabs: type in favorites, press Alt+2, and the same query is searched online.
+- **Offline favorites.** Ctrl-L saves a track as `Artist — Title` and downloads it in the background (⤓). Downloaded tracks play from disk, no network needed.
+- **Instant repeat searches.** Up to 200 tracks per query; the last 300 queries are cached.
+- **Music keeps playing** after you close the window. One background `mpv` per user; open as many windows as you like.
+- **Scriptable:** `musicli pause | next | prev | now` for hotkeys and status bars (waybar, polybar, tmux).
+- **Small and private:** about 500 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
+
+## Install
+
+**Homebrew** (macOS and Linux), dependencies included:
 
 ```sh
 brew install ynoqpx/tap/musicli
 ```
 
-Или из git:
+**From git:**
 
 ```sh
 git clone https://github.com/ynoqpx/musicli ~/.local/src/musicli
 ~/.local/src/musicli/install.sh
 ```
 
-Установщик кладёт `musicli` в `~/.local/bin` и проверяет зависимости:
-**zsh, mpv, yt-dlp, fzf ≥ 0.63, jq, curl** и JS-движок для yt-dlp (**deno**, либо node/bun).
-Обновление: `git -C ~/.local/src/musicli pull`. Удаление: `install.sh --uninstall`.
+The installer links `musicli` into `~/.local/bin` and checks dependencies:
 
-Linux и macOS. На macOS включи в терминале «Option as Meta», иначе Alt-клавиши не дойдут.
-
-## Как пользоваться
-
-`musicli` открывает плеер. Вкладки: **Alt+1** ♥ избранное · **Alt+2** ⌕ поиск · **Alt+3** ◷ история.
-Переключать можно ещё `Alt+←/→`, `Tab` или кликом по вкладке. Набранный текст переходит между вкладками:
-набрал в избранном, нажал Alt+2, и тот же запрос ищется онлайн.
-
-| клавиша | что делает |
+| needs | notes |
 |---|---|
-| Enter / двойной клик | играть; очередь — весь список с этого трека |
-| Space / Ctrl-P | пауза (Space — когда строка поиска пуста) |
-| Alt+N / Alt+P | следующий / предыдущий трек |
-| Ctrl-L | ♥ в избранное и скачать для офлайна (⤓); повторно — убрать |
-| Ctrl-R | ↻ повтор трека |
-| Shift+←/→ | перемотка ±10 с |
-| Alt+↑/↓ | громкость |
-| Ctrl-S | поиск заново, мимо кеша |
-| Ctrl-X | стоп |
-| Ctrl-Q / Esc | закрыть окно (музыка играет дальше) |
+| `zsh`, `mpv`, `jq`, `curl` | from your package manager |
+| `yt-dlp` | keep it fresh: YouTube changes often |
+| `fzf` ≥ 0.63 | older versions lack the features the UI uses |
+| `deno` (or `node` / `bun`) | JS runtime yt-dlp needs to play YouTube |
 
-Команды для хоткеев и статус-бара:
+```sh
+sudo pacman -S zsh mpv yt-dlp fzf jq curl deno     # Arch
+brew install zsh mpv yt-dlp fzf jq curl deno       # macOS
+```
+
+Update with `git -C ~/.local/src/musicli pull`, remove with `install.sh --uninstall` (your favorites stay).
+
+> [!TIP]
+> On macOS, turn on **“Use Option as Meta key”** in your terminal, otherwise Alt shortcuts won't work.
+
+## Usage
+
+Run `musicli`. Switch tabs with **Alt+1 / Alt+2 / Alt+3**, `Alt+←/→`, `Tab`, or a mouse click on the tab.
+
+| key | action |
+|---|---|
+| `Enter` / double-click | play; the queue is the rest of the list from this track |
+| `Space` / `Ctrl-P` | pause (`Space` works when the query line is empty) |
+| `Alt+N` / `Alt+P` | next / previous track |
+| `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove |
+| `Ctrl-R` | ↻ repeat the current track |
+| `Shift+←/→` | seek ±10 s |
+| `Alt+↑/↓` | volume |
+| `Ctrl-S` | search again, bypassing the cache |
+| `Ctrl-X` | stop |
+| `Ctrl-Q` / `Esc` | close the window (music keeps playing) |
+
+Commands for hotkeys and status bars:
 
 ```
-musicli pause | next | prev     управление без окна
-musicli now                     что играет (для waybar/polybar/tmux)
-musicli stop                    остановить и закрыть фоновый mpv
-musicli sync                    докачать всё избранное для офлайна
-musicli import FILE [DIR]       влить избранное из файла и уже скачанные треки из DIR
+musicli                         open the player
+musicli pause | next | prev     control playback without a window
+musicli now                     current track as one line (▶ / ❚❚)
+musicli stop                    stop music and quit the background mpv
+musicli sync                    download all favorites for offline, fill in missing artists
+musicli import FILE [DIR]       merge favorites from a file, plus downloaded tracks from DIR
 musicli doctor | paths | version
 ```
 
-## Как устроено
+## How it works
 
-Один фоновый `mpv --idle` на пользователя, им управляют через IPC-сокет. Можно открыть сколько угодно
-окон: играет одна музыка, состояние вкладок у каждого окна своё. Поиск идёт через yt-dlp по вкладке «песни» YouTube Music,
-до 200 треков за раз (5–10 с, в шапке крутится индикатор). Результаты кешируются
-(последние 300 запросов), повторный поиск мгновенный. В историю попадают только поиски, из которых ты что-то включал.
-
-| где | что |
-|---|---|
-| `~/.local/share/musicli/favorites.txt` | избранное, строка `название ::: ::: ::: id` |
-| `~/.local/share/musicli/cache/` | скачанное избранное (играет с диска, без сети) |
-| `~/.local/share/musicli/history.txt`, `search/` | история и кеш поиска |
-| `$XDG_RUNTIME_DIR/musicli/` | сокет mpv и состояние окон (только для тебя, 0700) |
-
-Настройки — переменными окружения:
-`MUSICLI_HOME`, `MUSICLI_RUN` (где данные), `MUSICLI_MPV_ARGS` (свои опции mpv, например `--volume=50`),
-`MUSICLI_ICONS=ascii` (если терминал не рисует ♥ ⤓ ▶ ❚❚ ■ ↻ ♪ ⌕ ◷).
-
-## Разработка
-
-```sh
-zsh tests/run.zsh      # тесты без сети: yt-dlp подменён заглушкой, mpv без звука
-scripts/sandbox        # плеер на отдельных данных, твоё избранное не тронет
+```
+ musicli (fzf window) ──┐
+ musicli (fzf window) ──┼── IPC socket ──► mpv --idle  (one per user)
+ musicli pause / now ───┘                     ▲
+                                              │ youtu.be/<id>  or  cache/<id>.m4a
+ yt-dlp ── search: music.youtube.com “songs” ─┘
 ```
 
-## Авторы
+- Search goes through yt-dlp on YouTube Music's *songs* tab and takes 5–10 s (a spinner runs in the header).
+- A favorite is fetched once more in the background: the audio file, plus the artist and duration from the track's own page.
+- History only keeps searches you actually played something from.
 
-[ynoqpx](https://github.com/ynoqpx) и Claude (Anthropic). Лицензия MIT.
+| path | contents |
+|---|---|
+| `~/.local/share/musicli/favorites.txt` | favorites, one per line: `Artist — Title ::: 3:59 ::: Artist ::: id` |
+| `~/.local/share/musicli/cache/` | downloaded favorites |
+| `~/.local/share/musicli/history.txt`, `search/` | history and search cache |
+| `$XDG_RUNTIME_DIR/musicli/` | mpv socket and per-window state (yours only, `0700`) |
 
----
+## Configuration
 
-## English
+Everything is set with environment variables:
 
-**musiCLI** is a terminal music player for YouTube Music: search, favorites with offline cache, search history.
-No account, no server: `mpv` + `yt-dlp` + `fzf` glued with zsh. The UI is in Russian.
+| variable | what it does |
+|---|---|
+| `MUSICLI_HOME` | data folder (default `~/.local/share/musicli`) |
+| `MUSICLI_RUN` | runtime folder for sockets (default `$XDG_RUNTIME_DIR/musicli`) |
+| `MUSICLI_MPV_ARGS` | extra mpv options, e.g. `--volume=50` |
+| `MUSICLI_ICONS=ascii` | plain ASCII if your font lacks ♥ ⤓ ▶ ❚❚ ■ ↻ ♪ ⌕ ◷ |
 
-Install: `brew install ynoqpx/tap/musicli`, or `git clone https://github.com/ynoqpx/musicli ~/.local/src/musicli && ~/.local/src/musicli/install.sh`.
-Needs zsh, mpv, yt-dlp, fzf ≥ 0.63, jq, curl and deno (or node/bun) for yt-dlp. Linux and macOS.
+## Development
 
-Tabs: Alt+1 favorites, Alt+2 search, Alt+3 history (also Alt+←/→, Tab, mouse click).
-Enter play, Space pause, Alt+N/P next/prev, Ctrl-L favorite + download, Ctrl-R repeat, Shift+←/→ seek,
-Alt+↑/↓ volume, Ctrl-X stop, Ctrl-Q close the window (music keeps playing; `musicli stop` stops it).
+```sh
+zsh tests/run.zsh      # offline tests: yt-dlp is stubbed, mpv plays to nowhere
+scripts/sandbox        # run the player on throwaway data, your favorites stay untouched
+```
 
-Data lives in `~/.local/share/musicli`. Tests: `zsh tests/run.zsh` (offline).
+```
+bin/musicli       the window (fzf) and CLI commands
+lib/ytmusic.sh    search      lib/fav.sh      favorites, offline cache, artist lookup
+lib/play.sh       queue       lib/status.sh   now-playing line
+lib/ticker.sh     background refresh          lib/ipc   mpv socket client in pure zsh
+```
 
-Authors: [ynoqpx](https://github.com/ynoqpx) and Claude (Anthropic). MIT license.
+## License
+
+[MIT](LICENSE) © [ynoqpx](https://github.com/ynoqpx) and Claude (Anthropic).
+
+musiCLI is not affiliated with YouTube or Google. It plays what yt-dlp can reach; respect the terms of the services you use.
