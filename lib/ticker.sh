@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Фон окна: раз в секунду обновляет строку состояния, а когда mpv сам перешёл к следующему
-# треку — ставит на него курсор (если ты ничего не набираешь). Если избранное изменилось
+# треку — один раз ставит на него курсор (дальше курсор твой, пока не сменится трек). Если избранное изменилось
 # (например, дописался исполнитель после ♥) — перерисовывает вкладку избранного.
 #   ticker.sh <сокет fzf> <pid окна> <файл, где записан текущий список: путь | FAV | NONE>
 : ${MUSICLI_ROOT:=${0:A:h:h}}; . "$MUSICLI_ROOT/lib/env.zsh"
@@ -20,15 +20,10 @@ while sleep 1; do
   mpath=$(print -r -- '{"command":["get_property","path"]}' | "$MUSICLI_ROOT/lib/ipc" "$MUSICLI_SOCK" 2>/dev/null | jq -r '.data // empty' 2>/dev/null)
   id=""; [[ $mpath =~ '([A-Za-z0-9_-]{11})(\.[a-z0-9]+)?$' ]] && id=$match[1]
   [[ -z $id || $id == $last ]] && continue
-  last=$id
-  q=$(curl -s --max-time 1 --unix-socket "$fsock" http://localhost 2>/dev/null | jq -r '.query // ""' 2>/dev/null)
-  [[ -n $q ]] && continue                                # что-то набираешь — не мешаем
-  spec=$(<"$specf" 2>/dev/null)
-  case $spec in
-    FAV)    src=$("$MUSICLI_ROOT/lib/fav.sh" list) ;;
-    NONE|"") continue ;;
-    *)      [[ -f $spec ]] || continue; src=$(<"$spec") ;;
-  esac
-  n=$(print -r -- "$src" | grep -n -- " ::: ${id}\$" | head -1 | cut -d: -f1)
-  [[ -n $n ]] && fzf_post "pos($n)"
+  # ищем трек в том, что fzf показывает сейчас (с учётом фильтра; во вкладке поиска строка запроса
+  # всегда занята текстом поиска, поэтому смотрим на сам список, а не на запрос)
+  n=$(curl -s --max-time 1 --unix-socket "$fsock" "http://localhost?limit=100000" 2>/dev/null \
+      | jq -r --arg id " ::: $id" '[.matches[].text | endswith($id)] | index(true) // empty' 2>/dev/null)
+  [[ -n $n ]] || continue                                 # трека в списке нет (грузится/отфильтрован) — через секунду ещё раз
+  fzf_post "pos($(( n + 1 )))" && last=$id
 done
