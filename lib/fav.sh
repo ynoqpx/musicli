@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Избранное. Строка файла: "название ::: длительность ::: автор ::: id" (формат ytm — совместим).
+# Поиск отдаёт только название: исполнителя и длительность дописываем при скачивании → "Исполнитель — Название".
 #   fav.sh toggle "<строка>"   — добавить/убрать трек, печатает сообщение
 #   fav.sh mark                — stdin → stdout, трекам из избранного ставится метка
 #   fav.sh list                — избранное, новые сверху (метка «скачано» = есть офлайн)
@@ -14,9 +15,22 @@ C="${MUSICLI_CACHE:-$MUSICLI_HOME/cache}"
 EXT='(m4a|webm|opus|mp3|mp4)'
 isid() { [[ $1 =~ '^[A-Za-z0-9_-]{11}$' ]]; }
 cached() { local f; for f in $C/$1.${~EXT}(N); do print -r -- "$f"; return 0; done; return 1; }
-download() { yt-dlp -q --no-warnings --no-playlist -f 'bestaudio[ext=m4a]/bestaudio' -o "$C/%(id)s.%(ext)s" "https://www.youtube.com/watch?v=$1"; }
+META='%(artists.0,artist,creator,uploader)s	%(duration_string)s'
+# качает трек и печатает «исполнитель<TAB>длительность» (meta — то же без скачивания)
+download() { yt-dlp -q --no-warnings --no-playlist --no-simulate -O "$META" -f 'bestaudio[ext=m4a]/bestaudio' -o "$C/%(id)s.%(ext)s" "https://www.youtube.com/watch?v=$1"; }
+meta() { yt-dlp -q --no-warnings --no-playlist -O "$META" "https://www.youtube.com/watch?v=$1"; }
 isfav() { grep -q -- " ::: $1\$" "$F"; }
 lock() { zmodload zsh/system; : >> "$F.lock"; zsystem flock -t 5 "$F.lock"; }
+setmeta() ( # $1 = id, stdin = «исполнитель<TAB>длительность»: дописывает их в строку избранного, если там пусто
+  local a d; IFS=$'\t' read -r a d || return 0
+  a=${a% - Topic}; [[ $a == NA ]] && a=""; [[ $d == NA ]] && d=""
+  [[ -n $a || -n $d ]] && lock || return 0
+  ID=$1 A=$a D=$d awk -F' ::: ' -v OFS=' ::: ' '
+    NF == 4 && $4 == ENVIRON["ID"] {
+      if ($3 == "" && ENVIRON["A"] != "") { $3 = ENVIRON["A"]; if (!index(tolower($1), tolower($3))) $1 = $3 " — " $1 }
+      if ($2 == "") $2 = ENVIRON["D"] }
+    { print }' "$F" > "$F.meta" && mv "$F.meta" "$F"
+)                                                     # подоболочка: блокировка снимается сразу
 
 case "$1" in
   toggle)
@@ -31,7 +45,8 @@ case "$1" in
     else
       print -r -- "$line" >> "$F"
       # качаем в фоне, полностью отвязано от fzf; если трек успели убрать — не оставляем файл
-      ( download "$id"; isfav "$id" || rm -f -- $C/$id.${~EXT}(N) ) </dev/null >/dev/null 2>&1 &!
+      # заодно дописываем исполнителя: в избранном видно «Исполнитель — Название»
+      ( download "$id" | setmeta "$id"; isfav "$id" || rm -f -- $C/$id.${~EXT}(N) ) </dev/null >/dev/null 2>&1 &!
       print -r -- "$I_FAV в избранном: $title (качаю для офлайна)"
     fi ;;
   mark)
@@ -51,9 +66,13 @@ case "$1" in
     total=0; got=0
     for l in "${(@f)$(<$F)}"; do
       [[ -z $l ]] && continue; id="${l##* ::: }"; isid "$id" || continue; (( total++ ))
-      if cached "$id" >/dev/null; then (( got++ )); continue; fi
+      a="${${l#* ::: * ::: }%% ::: *}"                          # поле «автор»
+      if cached "$id" >/dev/null; then
+        (( got++ )); [[ -z $a ]] && { print -r -- "$I_FAV ${l%% ::: *}: ищу исполнителя"; meta "$id" | setmeta "$id"; }
+        continue
+      fi
       print -r -- "$I_CACHED ${l%% ::: *}"
-      if download "$id"; then (( got++ )); else print "  не вышло (нет сети или трек удалён)"; fi
+      if download "$id" | setmeta "$id"; (( ! pipestatus[1] )); then (( got++ )); else print "  не вышло (нет сети или трек удалён)"; fi
     done
     print "скачано $got из $total" ;;
   import)

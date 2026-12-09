@@ -14,14 +14,19 @@ cleanup() { print '{"command":["quit"]}' | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock >
 trap cleanup EXIT                       # KEEP=1 — оставить временную папку для разбора
 [[ -n $KEEP ]] && trap "print -u2 \"оставлено: $T\"" EXIT
 
-# заглушка yt-dlp: поиск отдаёт N треков, скачивание создаёт файл
+# заглушка yt-dlp: поиск отдаёт N треков (без исполнителя, как настоящий), скачивание создаёт файл,
+# -O печатает исполнителя «Band N - Topic» и длительность; --no-simulate без -O не нужен
 cat > $T/bin/yt-dlp <<'S'
 #!/bin/zsh
-end=30 out="" url=""
-while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -*) ;; *) url=$1;; esac; shift; done
+end=30 out="" url="" pr="" dl=1
+while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; --no-simulate) ;; -*) ;; *) url=$1;; esac; shift; done
+[[ -n $pr && -z $out ]] && dl=0
 if [[ $url == *music.youtube.com/search* ]]; then
   for i in {1..$end}; do printf 'Song %d :::  :::  ::: id%09d\n' $i $i; done
-else id=${url##*v=}; f=${out//\%\(id\)s/$id}; f=${f//\%\(ext\)s/m4a}; print x > $f; fi
+else id=${url##*v=}
+  [[ -n $pr ]] && printf 'Band %d - Topic\t3:%02d\n' $((10#${id#id})) $((10#${id#id}))
+  (( dl )) && { f=${out//\%\(id\)s/$id}; f=${f//\%\(ext\)s/m4a}; print x > $f; }
+fi
 S
 chmod +x $T/bin/yt-dlp; export PATH=$T/bin:$PATH
 line() { printf 'Song %d :::  :::  ::: id%09d' $1 $1; }
@@ -43,7 +48,8 @@ print "избранное"
 $FAV toggle "$(line 1)" >/dev/null; $FAV toggle "$(line 2)" >/dev/null; sleep 0.5
 check "добавлено 2"                 test $(wc -l < $MUSICLI_HOME/favorites.txt) -eq 2
 check "скачано для офлайна"         test -f $MUSICLI_HOME/cache/id000000001.m4a
-check "list: новые сверху, с метками" eval '[[ $($FAV list | head -1) == "♥ ⤓ Song 2 "* ]]'
+check "list: новые сверху, с метками" eval '[[ $($FAV list | head -1) == "♥ ⤓ "*"Song 2 "* ]]'
+check "в избранном «исполнитель — название»" eval '[[ $(grep id000000002 $MUSICLI_HOME/favorites.txt) == "Band 2 — Song 2 ::: 3:02 ::: Band 2 ::: id000000002" ]]'
 check "mark помечает только избранное" eval '[[ $(print -l "$(line 1)" "$(line 3)" | $FAV mark | tr "\n" "|") == "♥ Song 1"*"|Song 3"* ]]'
 $FAV toggle "♥ ⤓ $(line 1)" >/dev/null
 check "убрано (строка с метками понимается)" test $(wc -l < $MUSICLI_HOME/favorites.txt) -eq 1
@@ -52,6 +58,10 @@ check "мусор не добавляется"        eval '[[ $($FAV toggle "(�
 print -l "$(line 2)" "$(line 7)" "мусор" > $T/old.txt; mkdir $T/oldcache; print y > $T/oldcache/id000000007.m4a
 check "import: только новые"        eval '[[ $($FAV import $T/old.txt $T/oldcache) == *"треков: 1, скопировано файлов: 1" ]]'
 check "import: файл в кеше"         test -f $MUSICLI_HOME/cache/id000000007.m4a
+print "Band 7 — Song 7 :::  :::  ::: id000000007" > $T/f7; grep -v id000000007 $MUSICLI_HOME/favorites.txt >> $T/f7; cp $T/f7 $MUSICLI_HOME/favorites.txt
+$FAV sync >/dev/null
+check "sync дописывает исполнителя старым" eval '[[ $(grep -c " ::: Band [27] ::: " $MUSICLI_HOME/favorites.txt) -eq 2 ]]'
+check "имя исполнителя не дублируется" eval '[[ $(grep id000000007 $MUSICLI_HOME/favorites.txt) == "Band 7 — Song 7 ::: 3:07 ::: Band 7 ::: id000000007" ]]'
 
 print "поиск и история"
 print res > $MUSICLI_UI/mode
