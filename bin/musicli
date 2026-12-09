@@ -95,7 +95,7 @@ start_mpv() {
     # --no-config: independent of the user's mpv.conf. Own options: MUSICLI_MPV_ARGS="--volume=50 ..."
     # detached: mpv and what it runs (yt-dlp, deno) never get the terminal; music also survives closing it
     detached mpv --idle --no-config --no-video --no-terminal --force-window=no --ytdl-format='bestaudio/best' --volume=70 \
-        --loop-playlist=inf --prefetch-playlist=yes ${=MUSICLI_MPV_ARGS} \
+        --loop-playlist=inf --prefetch-playlist=yes ${MUSICLI_DEBUG:+--log-file=$MUSICLI_DEBUG.mpv} ${=MUSICLI_MPV_ARGS} \
         --input-ipc-server="$SOCK" </dev/null >/dev/null 2>&1 &!
     local i; for i in {1..30}; do [[ -S $SOCK ]] && break; sleep 0.1; done
     [[ -S $SOCK ]] && mpv_alive || die "$M[mpv_fail]"
@@ -106,6 +106,7 @@ start_mpv() {
 
 run() {
   [[ -t 0 && -t 1 ]] || die "$M[need_tty]"
+  [[ -n $MUSICLI_DEBUG ]] && debug_start
   start_mpv
   local d p; for d in $R/ui.*(N/); do                           # leftovers of windows that crashed
     p=$(<$d/pid 2>/dev/null); [[ -n $p ]] && kill -0 $p 2>/dev/null || rm -rf -- "$d"
@@ -118,7 +119,7 @@ run() {
   print -r -- $m > "$MODEF"
   local prompt="$(tablabel $m)"; prompt="${prompt%% *} > " dis="" unb="unbind(change)"
   if [[ $m == fav ]]; then print -r -- FAV > "$SPEC"; else print -r -- "$CUR" > "$SPEC"; dis="--disabled"; unb="rebind(change)"; fi
-  "$L/ticker.sh" "$FSOCK" $$ "$SPEC" </dev/null >/dev/null 2>&1 &!
+  "$L/ticker.sh" "$FSOCK" $$ "$SPEC" </dev/null >/dev/null 2>>"${MUSICLI_DEBUG:-/dev/null}" &!
   ticker=$!
 
   local q=$qself
@@ -148,6 +149,7 @@ run() {
       --bind "alt-down:execute-silent($q mpv add volume -5)+refresh-preview" \
       --bind "ctrl-x:execute-silent($q ui-stop)+refresh-preview" \
       --bind "ctrl-q:abort" > /dev/null
+  dbg "fzf exited: ${pipestatus[-1]}"
   return 0
 }
 
@@ -173,6 +175,32 @@ doctor() {
 }
 
 need_ui() { [[ -n $U && -d $U ]] || die "$M[internal]"; }
+
+# MUSICLI_DEBUG=FILE: a bug-report log. Internal commands with their errors and exit codes, versions,
+# and every change of the terminal mode together with the processes on the terminal at that moment.
+dbg() { [[ -n $MUSICLI_DEBUG ]] && print -r -- "$(date +%H:%M:%S) [$$] $*" >> "$MUSICLI_DEBUG"; return 0; }
+debug_start() {
+  { print "=== musicli $(<$MUSICLI_ROOT/VERSION) debug, $(date)"; uname -srm
+    print "TERM=$TERM TERM_PROGRAM=$TERM_PROGRAM $TERM_PROGRAM_VERSION LANG=$LANG"
+    zsh --version; print "fzf $(fzf --version)"; mpv --version | head -1; print "yt-dlp $(yt-dlp --version)"
+    deno --version | head -1; print "detach via: $(whence -p setsid || print perl)"; print "mpv log: $MUSICLI_DEBUG.mpv"
+  } >> "$MUSICLI_DEBUG" 2>&1
+  local t; t=$(tty); t=${t#/dev/}
+  ( last=""
+    while kill -0 $$ 2>/dev/null; do
+      st=$(stty -g </dev/tty 2>/dev/null)
+      if [[ $st != $last ]]; then last=$st
+        dbg "tty mode: $(stty -a </dev/tty 2>/dev/null | tr ' \t' '\n\n' | grep -xE -- '-?(icanon|echo|isig)' | tr '\n' ' ')"
+        ps -o pid,ppid,pgid,sess,tty,stat,command -t $t 2>&1 | cut -c1-200 >> "$MUSICLI_DEBUG"
+      fi
+      sleep 0.2
+    done ) </dev/null >/dev/null 2>&1 &!
+}
+if [[ -n $MUSICLI_DEBUG && -n $1 ]]; then       # internal and CLI commands: log them, errors go to the log
+  dbg "cmd: ${(j: :)${(q-)@}}  FZF_ACTION=$FZF_ACTION"
+  exec 2>>"$MUSICLI_DEBUG"
+  trap 'dbg "cmd $1: exit $?"' EXIT
+fi
 
 case "$1" in
   # --- internal: called from fzf ---
