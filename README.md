@@ -77,7 +77,7 @@ Run `musicli`. Switch tabs with **Alt+1 / Alt+2 / Alt+3**, `Alt+←/→`, `Tab`,
 | key | action |
 |---|---|
 | `Enter` / double-click | play; the queue is the rest of the list from this track |
-| `Space` / `Ctrl-P` | pause (`Space` works when the query line is empty) |
+| `Space` / `Ctrl-P` | pause; while you are typing a query, `Space` types a space |
 | `Alt+N` / `Alt+P` | next / previous track |
 | `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove |
 | `Ctrl-R` | ↻ repeat the current track |

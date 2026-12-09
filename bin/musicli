@@ -128,12 +128,12 @@ run() {
       --preview="${(qq)L}/status.sh" --preview-window=up,2,border-bottom \
       --bind "start:$unb" \
       --bind "change:reload:sleep 0.7; $q search {q}" \
-      --bind "enter:transform:$q enter {}" --bind "double-click:transform:$q enter {}" \
+      --bind "enter:ignore+transform:$q enter {}" --bind "double-click:ignore+transform:$q enter {}" \
       --bind "alt-1:transform:$q go fav" --bind "alt-2:transform:$q go res" --bind "alt-3:transform:$q go hist" \
       --bind "alt-right:transform:$q next-tab" --bind "alt-left:transform:$q prev-tab" \
       --bind "tab:transform:$q next-tab" --bind "btab:transform:$q prev-tab" \
       --bind "click-header:transform:$q click" \
-      --bind "ctrl-l:transform:$q like {}" \
+      --bind "ctrl-l:ignore+transform:$q like {}" \
       --bind "alt-l:transform:$q lang-toggle" \
       --bind "ctrl-s:reload:$q search-force {q}" \
       --bind "space:transform:$q space" \
@@ -212,7 +212,13 @@ case "$1" in
                   [[ -n $k ]] && print -r -- "$M[$k]" > "$NOW"          # the “nothing” placeholder follows the language too
                   msg lang_set $MUSICLI_UI_LANG > "$MSG"
                   print -r -- "change-footer($M[footer])+transform-header($qself header-now)+reload-sync($qself list-now)+refresh-preview" ;;
-  space)          if [[ -z $FZF_QUERY ]]; then mpvcmd cycle pause; print refresh-preview; else print "put( )"; fi ;;
+  space)          # Space types a space only while you are editing the query (the search tab always has one);
+                  # after moving through the list, playing a track (enter → ignore) or with an empty query it pauses
+                  case $FZF_ACTION in
+                    char|put|*delete-char*|*kill-word|*-word|*-char|beginning-of-line|end-of-line|yank|unix-word-rubout) typing=1 ;;
+                    *) typing=0 ;;
+                  esac
+                  if [[ -n $FZF_QUERY ]] && (( typing )); then print "put( )"; else mpvcmd cycle pause; print refresh-preview; fi ;;
   ui-stop)        mpvcmd stop; print -r -- "$M[stopped_now]" > "$NOW" ;;
   mpv)            shift; mpvcmd "$@" ;;
   # --- for humans ---

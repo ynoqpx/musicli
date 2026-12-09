@@ -102,6 +102,9 @@ $ROOT/lib/play.sh "$(line 99)" $T/short.txt
 check "a track missing from the list plays itself, not another" eval '[[ $(get playlist-count) == 1 && $(get "playlist/0/filename") == *id000000099 ]]'
 print hist > $MUSICLI_UI/mode
 check "Enter in history goes back to search" eval '[[ $($M enter "lofi  ·  200 tracks ::: lofi") == disable-search*transform-query* ]]'
+check "Space while typing types a space" eval '[[ $(FZF_ACTION=char FZF_QUERY=abc $M space) == "put( )" ]]'
+check "Space in the list pauses"    eval '[[ $(FZF_ACTION=down FZF_QUERY=abc $M space) == refresh-preview ]]'
+check "Space after Enter pauses"    eval '[[ $(FZF_ACTION=ignore FZF_QUERY=abc $M space) == refresh-preview ]]'
 $M mpv set_property pause true
 check "mpv: commands get through"   test "$(get pause)" = true
 check "now: what is playing"        eval '[[ $($M now) == "❚❚ "* ]]'
