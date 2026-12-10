@@ -53,11 +53,11 @@ hist_list() { # “query · N tracks · age ::: query”
      printf ENVIRON["FMT"],$1,$3,s,$1}' "$HIST"
 }
 
-spinner() { # $1 = query. Header animation; stops by itself if the search is cancelled (you kept typing)
+spinner() { # $1 = text. Header animation; stops by itself if the search is cancelled (you kept typing)
   local owner=$$ i=0 fr=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
   [[ $MUSICLI_ICONS == ascii ]] && fr=('|' '/' '-' '\\')
   while kill -0 $owner 2>/dev/null; do
-    print -r -- "${fr[i % $#fr + 1]} $(msg searching "$1")" > "$U/busy"
+    print -r -- "${fr[i % $#fr + 1]} $1" > "$U/busy"
     header_text; fzf_post "change-header:$REPLY"; (( i++ )); zselect -t 12
   done
   rm -f "$U/busy"; header_text; fzf_post "change-header:$REPLY"
@@ -69,7 +69,7 @@ search() { # $1 = query, $2 = force. One request for 200 tracks; results are cac
   f="$RES/$(qhash "$q").txt"
   print -rn -- "$q" > "$CURQ"
   if [[ $2 == force || ! -s $f ]]; then
-    spinner "$q" >/dev/null &!; sp=$!                                     # spins in the header while searching
+    spinner "$(msg searching "$q")" >/dev/null &!; sp=$!                                     # spins in the header while searching
     "$L/ytmusic.sh" "$q" $MAXN > "$f.tmp"
     kill $sp 2>/dev/null; rm -f "$U/busy"; header_text; fzf_post "change-header:$REPLY"
     if [[ -s $f.tmp ]]; then mv "$f.tmp" "$f"; else rm -f "$f.tmp"; fi
@@ -80,6 +80,19 @@ search() { # $1 = query, $2 = force. One request for 200 tracks; results are cac
 }
 
 list_now() { getmode; case $REPLY in fav) "$FAV" list;; res) list_cur;; hist) hist_list;; esac }
+
+# ---------- radio: YouTube Music's endless mix of songs like this one ----------
+playing() { # the playing track → REPLY = id, title in TITLE (empty: nothing plays)
+  local r p t; REPLY="" TITLE=""
+  r=$(print -l '{"command":["get_property","path"]}' '{"command":["get_property","media-title"]}'       | "$IPC" "$SOCK" 2>/dev/null | jq -rs 'map(.data // "" | tostring) | join("\t")' 2>/dev/null)
+  IFS=$'\t' read -r p t <<< "$r"
+  [[ $p =~ '([A-Za-z0-9_-]{11})(\.[a-z0-9]+)?$' ]] && REPLY=$match[1] TITLE=$t
+}
+radio_fetch() { # $1 = id, $2 = title, $3 = list file → the mix in $3, the message in REPLY; exit 1: none
+  "$L/ytmusic.sh" --radio "$1" 100 > "$3.tmp"
+  if [[ -s $3.tmp ]]; then mv -f "$3.tmp" "$3"; REPLY=$(msg radio_on "$2" $(wc -l < "$3")); return 0; fi
+  rm -f "$3.tmp"; REPLY=$(msg radio_fail "$2"); return 1
+}
 
 goto() { # $1 = tab; prints fzf actions. The typed query carries over to the new tab.
   local m="$1" p
@@ -143,7 +156,7 @@ run() {
   "$L/ticker.sh" $$ "$U" </dev/null >/dev/null 2>>"${MUSICLI_DEBUG:-/dev/null}" &!
   ticker=$!
 
-  local q=$qself ty=${(qq):-$U/typing} md=${(qq):-$U/mode}
+  local q=$qself ty=${(qq):-$U/typing} md=${(qq):-$U/mode} hd=${(qq):-$U/hold}
   header_text; local hdr=$REPLY
   # Space pauses unless you are typing the query. “Typing” is a flag: an edit of the query sets it, moving
   # in the list, Enter and the player keys clear it (sh builtins only, nothing is started per key).
@@ -157,7 +170,7 @@ run() {
       --listen="$U/fzf.sock" --prompt="$prompt" --header="$hdr" --footer="$M[footer]" \
       --bind "start:transform-header($q header-now)" \
       --bind "resize:transform-header($q header-now)" \
-      --bind "change:transform:echo 1 > $ty; read -r m < $md; [ \"\$m\" = res ] && echo \"reload:sleep 0.7; $q search-q\" || :" \
+      --bind "change:transform:echo 1 > $ty; read -r m < $md; if [ -e $hd ]; then rm -f $hd; elif [ \"\$m\" = res ]; then echo \"reload:sleep 0.7; $q search-q\"; fi" \
       $nav \
       --bind "enter:ignore+transform:$q enter {}" --bind "double-click:ignore+transform:$q enter {}" \
       --bind "tab:transform:$q next-tab" --bind "btab:transform:$q prev-tab" \
@@ -173,6 +186,7 @@ run() {
       --bind "alt-up:execute-silent($q mpv add volume 5)" --bind "alt-down:execute-silent($q mpv add volume -5)" \
       --bind "ctrl-r:execute-silent($q mpv cycle-values loop-file inf no)" \
       --bind "ctrl-l:ignore+transform:$q like {}" \
+      --bind "ctrl-o:ignore+transform:$q ui-radio {}" --bind "alt-r:ignore+transform:$q ui-radio {}" \
       --bind "ctrl-s:reload:$q search-force {q}" \
       --bind "ctrl-t:transform:$q lang-toggle" --bind "alt-l:transform:$q lang-toggle" \
       --bind "ctrl-x:execute-silent($q ui-stop)" \
@@ -234,7 +248,7 @@ if [[ -n $MUSICLI_DEBUG && -n $1 ]]; then       # internal and CLI commands: log
 fi
 
 # a key that is not an edit of the query: Space pauses after it (see run)
-[[ -n $FZF_SOCK && -d $U && $1 == (enter|go|next-tab|prev-tab|click|like|lang-toggle|ui-stop|mpv|pause|next|prev) ]] && print 0 > "$U/typing"
+[[ -n $FZF_SOCK && -d $U && $1 == (enter|go|next-tab|prev-tab|click|like|ui-radio|lang-toggle|ui-stop|mpv|pause|next|prev) ]] && print 0 > "$U/typing"
 
 case "$1" in
   # --- internal: called from fzf ---
@@ -265,6 +279,23 @@ case "$1" in
                     hist) rq="${2##* ::: }"
                           [[ -n $rq ]] && print -r -- "$(FZF_QUERY="$rq" goto res)+transform-query($qself query-now)" ;;
                   esac ;;
+  ui-radio)       # Ctrl-O: the radio of the track under the cursor (of the playing one in history), shown in
+                  # the search tab and played: a track that already plays goes on, the mix is queued after it
+                  need_ui; getmode; md=$REPLY; l=$2; l=${l#"$I_FAV "}; l=${l#"$I_CACHED "}; id=${l##* ::: } t=${l%% ::: *}
+                  if [[ $md == hist || ! $id =~ '^[A-Za-z0-9_-]{11}$' ]]; then playing; id=$REPLY t=$TITLE; fi
+                  if [[ -z $id ]]; then print -r -- "$M[radio_none]" > "$U/msg"; print -r -- "transform-header($qself header-now)"; exit 0; fi
+                  print -r -- "$id" > "$U/radio"; print -r -- "$t" > "$U/radiot"; : > "$U/msg"; : > "$U/q"; : > "$CURQ"
+                  print -r -- res > "$U/mode"; print -r -- "$CUR" > "$U/spec"
+                  [[ -n $FZF_QUERY ]] && : > "$U/hold"           # clearing the query must not start a search
+                  tablabel res; p="${REPLY%% *} > "
+                  print -r -- "disable-search+change-prompt($p)+change-query()+transform-header($qself header-now)+reload($qself radio-list)" ;;
+  radio-list)     need_ui; id=$(<"$U/radio"); t=$(<"$U/radiot")
+                  spinner "$(msg radio_loading "$t")" >/dev/null &!; sp=$!
+                  if radio_fetch "$id" "$t" "$CUR.radio"; then mv -f "$CUR.radio" "$CUR"; soon "$L/play.sh" "$(head -1 "$CUR")" "$CUR" keep
+                  else rm -f "$CUR"; fi
+                  print -r -- "$REPLY" > "$U/msg"
+                  kill $sp 2>/dev/null; rm -f "$U/busy"; header_text; fzf_post "change-header:$REPLY"
+                  [[ -s $CUR ]] && list_cur || print -r -- "$(<"$U/msg") ::: " ;;
   like)           need_ui; getmode; [[ $REPLY == hist ]] && exit 0
                   "$FAV" toggle "$2" > "$U/msg"
                   print -r -- "transform-header($qself header-now)+reload-sync($qself list-now)" ;;
@@ -300,6 +331,10 @@ case "$1" in
                   IFS=$'\t' read -r t idle pz <<< "$r"
                   [[ -n $t && $t != null && $idle != true ]] || exit 1
                   [[ $pz == true ]] && print -r -- "$I_PAUSE $t" || print -r -- "$I_PLAY $t" ;;
+  radio)          # the playing track's radio, queued after it (for a hotkey)
+                  [[ -S $SOCK ]] || die "$M[player_off]"; playing; [[ -n $REPLY ]] || die "$M[radio_none]"
+                  radio_fetch "$REPLY" "$TITLE" "$R/radio.txt" || die "$REPLY"; print -r -- "$REPLY"
+                  "$L/play.sh" "$(head -1 "$R/radio.txt")" "$R/radio.txt" keep ;;
   stop)           mpvcmd quit; rm -f "$SOCK" "$NOW" "$R/queue.m3u"; print -r -- "$M[player_quit]" ;;
   sync)           "$FAV" sync ;;
   import)         [[ -n $2 ]] || die "$M[import_usage]"; "$FAV" import "$2" "$3" ;;

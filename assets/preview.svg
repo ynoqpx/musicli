@@ -22,5 +22,5 @@
   <text x="30" y="243" fill="#c9cfdc"><tspan fill="#d0614f">♥</tspan>   Radiohead — Creep</text>
   <line x1="0" y1="280" x2="760" y2="280" stroke="#1c2540"/>
   <text x="24" y="299" fill="#5d6a85" font-size="11">enter play · space pause · shift+←/→ track · shift+↑/↓ volume · ctrl-f/b seek · ctrl-r ↻ repeat</text>
-  <text x="24" y="317" fill="#5d6a85" font-size="11">tab tabs · ctrl-l ♥ · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit</text>
+  <text x="24" y="317" fill="#5d6a85" font-size="11">tab tabs · ctrl-l ♥ · ctrl-o radio · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit</text>
 </svg>

@@ -24,6 +24,11 @@ while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;
 [[ -n $pr && -z $out ]] && dl=0
 if [[ $url == *music.youtube.com/search* ]]; then
   for i in {1..$end}; do printf 'Song %d :::  :::  ::: id%09d\n' $i $i; done
+elif [[ $url == *list=RDAMVM* ]]; then     # radio: the track itself, 20 like it, a repeat, one without an artist
+  s=${${url#*v=}%%&*}; n=$((10#${s#id}))
+  printf '%s\tBand %d - Topic\tSong %d\t3:%02d\n' $s $n $n $n
+  for i in {301..320}; do printf 'id%09d\tBand %d\tSong %d\t4:00\n' $i $i $i; done
+  printf '%s\tBand %d - Topic\tSong %d\t3:%02d\n' $s $n $n $n; printf 'id000000399\tNA\tLonely Song\tNA\n'
 else id=${url##*v=}
   [[ -n $pr ]] && printf 'Band %d - Topic\t3:%02d\n' $((10#${id#id})) $((10#${id#id}))
   (( dl )) && { f=${out//\%\(id\)s/$id}; f=${f//\%\(ext\)s/m4a}; print x > $f; }
@@ -156,7 +161,27 @@ check "Enter returns fast while mpv hangs" eval "(( EPOCHREALTIME - t0 < 1 ))"
 t0=$EPOCHREALTIME; MUSICLI_SOCK=$T/slow.sock FZF_SOCK=x $M mpv seek 10
 check "player keys return fast while mpv hangs" eval "(( EPOCHREALTIME - t0 < 1 ))"
 kill $slowpid 2>/dev/null
+
+print "radio"
+r1=$($ROOT/lib/ytmusic.sh --radio id000000005)
+check "radio: “artist — title”, the track first, no repeats" eval '[[ ${r1%%$'"'"'\n'"'"'*} == "Band 5 — Song 5 ::: 3:05 ::: Band 5 ::: id000000005" && $(print -r -- "$r1" | grep -c id000000005) -eq 1 && $(print -r -- "$r1" | wc -l) -eq 22 ]]'
+check "radio: no artist, no “NA”" eval '[[ $(print -r -- "$r1" | tail -1) == "Lonely Song :::  :::  ::: id000000399" ]]'
+python3 -c "import wave,sys; w=wave.open(sys.argv[1],'wb'); w.setnchannels(1); w.setsampwidth(1); w.setframerate(8000); w.writeframes(bytes([128])*8000*60)" $T/id000000005.wav
+print -r -- "{\"command\":[\"loadfile\",\"$T/id000000005.wav\"]}" | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock >/dev/null
+$M mpv set_property pause false; waitfor '[[ $(get path) == *id000000005.wav ]]'
+print fav > $MUSICLI_UI/mode; rm -f $MUSICLI_UI/hold
+out=$(FZF_SOCK=x FZF_QUERY=abc $M ui-radio "♥ ⤓ $(line 5)")
+check "Ctrl-O: to the search tab, query cleared, the radio loads" eval '[[ $out == disable-search*change-query\(\)*reload\(*radio-list\) && $(<$MUSICLI_UI/mode) == res && -e $MUSICLI_UI/hold ]]'
+list=$($M radio-list)
+check "the radio shows in the list" eval '[[ $(print -r -- "$list" | wc -l) -eq 22 && ${list%%$'"'"'\n'"'"'*} == *"Band 5 — Song 5 ::: "* && $(<$MUSICLI_UI/msg) == "radio: "*" · 22 tracks" ]]'
+waitfor '(( $(get playlist-count) == 22 ))'
+check "the playing track goes on, the radio is queued after it" eval '[[ $(get path) == *id000000005.wav && $(get playlist-pos) == 0 && $(get playlist-count) == 22 && $(get "playlist/1/filename") == *id000000301 ]]'
+check "radio writes no history" eval '[[ -z $(<$MUSICLI_UI/curq) ]]'
+out=$($M radio)
+check "musicli radio: the playing track's radio" eval '[[ $out == "radio: "*" · 22 tracks" && $(get path) == *id000000005.wav && $(get playlist-count) == 22 ]]'
 $M stop >/dev/null; sleep 0.3
 check "stop quits mpv"              test ! -S $MUSICLI_RUN/mpv.sock
+print hist > $MUSICLI_UI/mode
+check "Ctrl-O in history with nothing playing says so" eval '[[ $($M ui-radio "lofi ::: lofi") == "transform-header("* && $(<$MUSICLI_UI/msg) == "radio: nothing plays"* ]]'
 
 print "\n$pass ok, $fail fail"; (( fail == 0 ))

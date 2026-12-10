@@ -30,6 +30,7 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 
 - **Three tabs in one window:** ♥ favorites, ⌕ online search, ◷ history. Your query carries over between tabs: type in favorites, press Tab, and the same query is searched online.
 - **Offline favorites.** Ctrl-L saves a track as `Artist — Title` and downloads it in the background (⤓). Downloaded tracks play from disk, no network needed.
+- **Radio.** Ctrl-O on any track plays an endless mix of songs like it (YouTube Music's own radio). If that track is playing, it goes on and the mix follows.
 - **Instant repeat searches.** Up to 200 tracks per query; the last 300 queries are cached.
 - **Music keeps playing** after you close the window. One background `mpv` per user; open as many windows as you like.
 - **English and Russian UI.** Press Ctrl-T to switch on the fly; the choice is remembered.
@@ -83,6 +84,7 @@ plays: title, place in the queue, a progress bar (click it to seek), time and vo
 | `Shift+↑` / `Shift+↓` | volume ±5 |
 | `Ctrl-F` / `Ctrl-B` | seek +10 / −10 s; or click the progress bar |
 | `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove |
+| `Ctrl-O` | radio: songs like the selected track, in the search tab (in history: like the playing one) |
 | `Ctrl-R` | ↻ repeat the current track |
 | `Ctrl-S` | in the search tab: search again, bypassing the cache |
 | `Ctrl-T` | switch language: English ⇄ Russian |
@@ -91,7 +93,7 @@ plays: title, place in the queue, a progress bar (click it to seek), time and vo
 
 No key needs Alt, so on a Mac it all works without “Use Option as Meta”. Ctrl+arrows and the F-keys are
 left alone too: macOS gives them to Mission Control and the media keys. Where Alt works, the old keys still
-do: `Alt+1/2/3` tabs, `Alt+N/P` track, `Alt+↑/↓` volume, `Alt+L` language.
+do: `Alt+1/2/3` tabs, `Alt+N/P` track, `Alt+↑/↓` volume, `Alt+L` language, `Alt+R` radio.
 
 On macOS the media keys (⏯ ⏭ ⏮), AirPods and Control Center's *Now Playing* control the player as is.
 On Linux install the `mpv-mpris` plugin (`sudo pacman -S mpv-mpris`, `sudo apt install mpv-mpris`): musicli finds
@@ -103,6 +105,7 @@ Commands for hotkeys and status bars:
 musicli                         open the player
 musicli pause | next | prev     control playback without a window
 musicli now                     current track as one line (▶ / ❚❚)
+musicli radio                   after the current track, play songs like it
 musicli stop                    stop music and quit the background mpv
 musicli sync                    download all favorites for offline, fill in missing artists
 musicli lang [en|ru|auto]       interface language (auto = follow the system locale)

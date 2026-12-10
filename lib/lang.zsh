@@ -25,9 +25,13 @@ lang_load() { # $1 = en | ru
     hist_line     '%s  ·  %s tracks  ·  %s ago'
     unit_m        'm'  unit_h 'h'  unit_d 'd'
     searching     'searching “%s”…'
+    radio_loading 'radio: finding songs like “%s”…'
+    radio_on      'radio: %s · %s tracks'
+    radio_fail    '(no radio for “%s”, or no network)'
+    radio_none    'radio: nothing plays and no track is selected'
     not_found     '(nothing found for “%s”, or no network)'
     footer        "enter play · space pause · shift+←/→ track · shift+↑/↓ volume · ctrl-f/b seek · ctrl-r $I_REP repeat
-tab tabs · ctrl-l $I_FAV · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit"
+tab tabs · ctrl-l $I_FAV · ctrl-o radio · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit"
     nothing       '(nothing)'
     stopped_now   '(stopped)'
     mpv_fail      'mpv did not start (check: musicli doctor)'
@@ -68,6 +72,7 @@ tab tabs · ctrl-l $I_FAV · ctrl-s search again · ctrl-t русский · ctr
   musicli                 open the player (Ctrl-Q closes the window, music keeps playing)
   musicli pause | next | prev    control playback from anywhere (handy for hotkeys)
   musicli now             what is playing (one line, for a status bar)
+  musicli radio           after this track, play songs like it (YouTube Music radio)
   musicli stop            stop the music and quit the background mpv
   musicli sync            download all favorites for offline, fill in missing artists
   musicli import FILE [DIR]      merge favorites from a file and downloaded tracks from DIR
@@ -77,7 +82,8 @@ tab tabs · ctrl-l $I_FAV · ctrl-s search again · ctrl-t русский · ctr
   musicli version
 
 In the player: Tab / Shift-Tab switch tabs (or click one), Enter plays, Space pauses,
-Shift+←/→ previous/next track, Shift+↑/↓ volume, Ctrl-F/Ctrl-B seek ±10 s (or click the bar).
+Shift+←/→ previous/next track, Shift+↑/↓ volume, Ctrl-F/Ctrl-B seek ±10 s (or click the bar),
+Ctrl-O radio: songs like the selected track.
 No key needs Alt (Option), so it works in any Mac terminal as is; Alt+1/2/3, Alt+N/P, Alt+↑/↓
 and Alt+L still work where Alt does.
 '
@@ -90,9 +96,13 @@ and Alt+L still work where Alt does.
     hist_line     '%s  ·  %s тр.  ·  %s назад'
     unit_m        'м'  unit_h 'ч'  unit_d 'д'
     searching     'ищу «%s»…'
+    radio_loading 'радио: ищу похожее на «%s»…'
+    radio_on      'радио: %s · треков: %s'
+    radio_fail    '(для «%s» радио нет или нет сети)'
+    radio_none    'радио: ничего не играет и трек не выбран'
     not_found     '(по запросу «%s» ничего не нашлось или нет сети)'
     footer        "enter играть · space пауза · shift+←/→ трек · shift+↑/↓ громкость · ctrl-f/b перемотка · ctrl-r $I_REP повтор
-tab вкладки · ctrl-l $I_FAV · ctrl-s искать заново · ctrl-t english · ctrl-x стоп · ctrl-q выход"
+tab вкладки · ctrl-l $I_FAV · ctrl-o радио · ctrl-s искать заново · ctrl-t english · ctrl-x стоп · ctrl-q выход"
     nothing       '(ничего)'
     stopped_now   '(остановлено)'
     mpv_fail      'mpv не запустился (проверь: musicli doctor)'
@@ -130,6 +140,7 @@ tab вкладки · ctrl-l $I_FAV · ctrl-s искать заново · ctrl-
   musicli                 открыть плеер (Ctrl-Q закрывает окно, музыка играет дальше)
   musicli pause | next | prev    управление из любого места (удобно на хоткеи)
   musicli now             что сейчас играет (одна строка, для статус-бара)
+  musicli radio           после этого трека играть похожие (радио YouTube Music)
   musicli stop            остановить музыку и закрыть фоновый mpv
   musicli sync            докачать избранное для офлайна, дописать исполнителей
   musicli import FILE [DIR]      влить избранное из файла и скачанное из DIR
@@ -140,8 +151,9 @@ tab вкладки · ctrl-l $I_FAV · ctrl-s искать заново · ctrl-
 
 В плеере: Tab / Shift-Tab — вкладки (или клик по вкладке), Enter — играть, Space — пауза,
 Shift+←/→ — предыдущий/следующий трек, Shift+↑/↓ — громкость, Ctrl-F/Ctrl-B — перемотка ±10 с
-(или клик по полосе). Ни одна клавиша не требует Alt (Option), поэтому всё работает в любом
-терминале на Mac без настройки; Alt+1/2/3, Alt+N/P, Alt+↑/↓ и Alt+L тоже работают, где есть Alt.
+(или клик по полосе), Ctrl-O — радио: похожие на выбранный трек. Ни одна клавиша не требует
+Alt (Option), поэтому всё работает в любом терминале на Mac без настройки; Alt+1/2/3, Alt+N/P,
+Alt+↑/↓ и Alt+L тоже работают, где есть Alt.
 '
   )
   return 0
