@@ -6,7 +6,7 @@
 No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zsh.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.0-5f8ccf?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.2.0-5f8ccf?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
 ![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
