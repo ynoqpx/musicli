@@ -6,7 +6,7 @@
 No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zsh.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2.1-5f8ccf?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.3.0-5f8ccf?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
 ![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
@@ -37,7 +37,7 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 - **Works the same on macOS and Linux.** No key needs Alt/Option, so nothing to set up in Terminal, iTerm2, kitty or Ghostty.
 - **Light on the battery.** An open window starts no processes while it waits: the status follows mpv's events. Playing costs about what mpv alone does.
 - **Scriptable:** `musicli pause | next | prev | now` for hotkeys and status bars (waybar, polybar, tmux).
-- **Small and private:** about 700 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
+- **Small and private:** about 750 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
 
 ## Install
 

@@ -6,7 +6,7 @@
 Без аккаунта, без сервера, без браузера: только `mpv` + `yt-dlp` + `fzf` и немного zsh.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2.1-5f8ccf?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.3.0-5f8ccf?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
 ![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
@@ -37,7 +37,7 @@
 - **Одинаково на macOS и Linux.** Ни одна клавиша не требует Alt/Option, в Terminal, iTerm2, kitty и Ghostty ничего не надо настраивать.
 - **Бережёт батарею.** Открытое окно в ожидании не запускает процессов: статус идёт от событий mpv. При воспроизведении расход почти как у одного mpv.
 - **Управление из скриптов:** `musicli pause | next | prev | now` для хоткеев и статус-баров (waybar, polybar, tmux).
-- **Маленький и приватный:** около 700 строк zsh, никакой телеметрии, данные лежат в `~/.local/share/musicli`.
+- **Маленький и приватный:** около 750 строк zsh, никакой телеметрии, данные лежат в `~/.local/share/musicli`.
 
 ## Установка
 

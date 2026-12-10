@@ -84,7 +84,8 @@ list_now() { getmode; case $REPLY in fav) "$FAV" list;; res) list_cur;; hist) hi
 # ---------- radio: YouTube Music's endless mix of songs like this one ----------
 playing() { # the playing track → REPLY = id, title in TITLE (empty: nothing plays)
   local r p t; REPLY="" TITLE=""
-  r=$(print -l '{"command":["get_property","path"]}' '{"command":["get_property","media-title"]}'       | "$IPC" "$SOCK" 2>/dev/null | jq -rs 'map(.data // "" | tostring) | join("\t")' 2>/dev/null)
+  r=$(print -l '{"command":["get_property","path"]}' '{"command":["get_property","media-title"]}' \
+      | "$IPC" "$SOCK" 2>/dev/null | jq -rs 'map(.data // "" | tostring | gsub("\t"; " ")) | join("\t")' 2>/dev/null)
   IFS=$'\t' read -r p t <<< "$r"
   [[ $p =~ '([A-Za-z0-9_-]{11})(\.[a-z0-9]+)?$' ]] && REPLY=$match[1] TITLE=$t
 }
@@ -92,6 +93,11 @@ radio_fetch() { # $1 = id, $2 = title, $3 = list file → the mix in $3, the mes
   "$L/ytmusic.sh" --radio "$1" 100 > "$3.tmp"
   if [[ -s $3.tmp ]]; then mv -f "$3.tmp" "$3"; REPLY=$(msg radio_on "$2" $(wc -l < "$3")); return 0; fi
   rm -f "$3.tmp"; REPLY=$(msg radio_fail "$2"); return 1
+}
+seedline() { # $1 = id, $2 = list → REPLY = that track's line (YouTube puts it first, but not always)
+  local l; REPLY=""
+  while IFS= read -r l; do [[ ${l##* ::: } == $1 ]] && { REPLY=$l; return; }; done < "$2"
+  REPLY=$(head -1 "$2")
 }
 
 goto() { # $1 = tab; prints fzf actions. The typed query carries over to the new tab.
@@ -291,9 +297,9 @@ case "$1" in
                   print -r -- "disable-search+change-prompt($p)+change-query()+transform-header($qself header-now)+reload($qself radio-list)" ;;
   radio-list)     need_ui; id=$(<"$U/radio"); t=$(<"$U/radiot")
                   spinner "$(msg radio_loading "$t")" >/dev/null &!; sp=$!
-                  if radio_fetch "$id" "$t" "$CUR.radio"; then mv -f "$CUR.radio" "$CUR"; soon "$L/play.sh" "$(head -1 "$CUR")" "$CUR" keep
-                  else rm -f "$CUR"; fi
-                  print -r -- "$REPLY" > "$U/msg"
+                  if radio_fetch "$id" "$t" "$CUR.radio"; then mv -f "$CUR.radio" "$CUR"; print -r -- "$REPLY" > "$U/msg"
+                    seedline "$id" "$CUR"; soon "$L/play.sh" "$REPLY" "$CUR" keep
+                  else rm -f "$CUR"; print -r -- "$REPLY" > "$U/msg"; fi
                   kill $sp 2>/dev/null; rm -f "$U/busy"; header_text; fzf_post "change-header:$REPLY"
                   [[ -s $CUR ]] && list_cur || print -r -- "$(<"$U/msg") ::: " ;;
   like)           need_ui; getmode; [[ $REPLY == hist ]] && exit 0
@@ -333,9 +339,9 @@ case "$1" in
                   [[ $pz == true ]] && print -r -- "$I_PAUSE $t" || print -r -- "$I_PLAY $t" ;;
   radio)          # the playing track's radio, queued after it (for a hotkey)
                   [[ -S $SOCK ]] || die "$M[player_off]"; playing; [[ -n $REPLY ]] || die "$M[radio_none]"
-                  radio_fetch "$REPLY" "$TITLE" "$R/radio.txt" || die "$REPLY"; print -r -- "$REPLY"
-                  "$L/play.sh" "$(head -1 "$R/radio.txt")" "$R/radio.txt" keep ;;
-  stop)           mpvcmd quit; rm -f "$SOCK" "$NOW" "$R/queue.m3u"; print -r -- "$M[player_quit]" ;;
+                  id=$REPLY; radio_fetch "$id" "$TITLE" "$R/radio.txt" || die "$REPLY"; print -r -- "$REPLY"
+                  seedline "$id" "$R/radio.txt"; "$L/play.sh" "$REPLY" "$R/radio.txt" keep ;;
+  stop)           mpvcmd quit; rm -f "$SOCK" "$NOW" "$R/queue.m3u" "$R/radio.txt"; print -r -- "$M[player_quit]" ;;
   sync)           "$FAV" sync ;;
   import)         [[ -n $2 ]] || die "$M[import_usage]"; "$FAV" import "$2" "$3" ;;
   lang)           if [[ -z $2 ]]; then print -r -- $MUSICLI_UI_LANG
