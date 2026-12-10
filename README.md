@@ -28,11 +28,13 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 
 ## Features
 
-- **Three tabs in one window:** ♥ favorites, ⌕ online search, ◷ history. Your query carries over between tabs: type in favorites, press Alt+2, and the same query is searched online.
+- **Three tabs in one window:** ♥ favorites, ⌕ online search, ◷ history. Your query carries over between tabs: type in favorites, press Tab, and the same query is searched online.
 - **Offline favorites.** Ctrl-L saves a track as `Artist — Title` and downloads it in the background (⤓). Downloaded tracks play from disk, no network needed.
 - **Instant repeat searches.** Up to 200 tracks per query; the last 300 queries are cached.
 - **Music keeps playing** after you close the window. One background `mpv` per user; open as many windows as you like.
-- **English and Russian UI.** Press Alt+L to switch on the fly; the choice is remembered.
+- **English and Russian UI.** Press Ctrl-T to switch on the fly; the choice is remembered.
+- **Works the same on macOS and Linux.** No key needs Alt/Option, so nothing to set up in Terminal, iTerm2, kitty or Ghostty.
+- **Light on the battery.** An open window starts no processes while it waits: the status follows mpv's events. Playing costs about what mpv alone does.
 - **Scriptable:** `musicli pause | next | prev | now` for hotkeys and status bars (waybar, polybar, tmux).
 - **Small and private:** about 500 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
 
@@ -62,31 +64,37 @@ The installer links `musicli` into `~/.local/bin` and checks dependencies:
 
 ```sh
 sudo pacman -S zsh mpv yt-dlp fzf jq curl deno     # Arch
-brew install zsh mpv yt-dlp fzf jq curl deno       # macOS
+brew install mpv yt-dlp fzf jq deno                # macOS (zsh and curl come with it)
 ```
 
 Update with `git -C ~/.local/src/musicli pull`, remove with `install.sh --uninstall` (your favorites stay).
 
-> [!TIP]
-> On macOS, turn on **“Use Option as Meta key”** in your terminal, otherwise Alt shortcuts won't work.
-
 ## Usage
 
-Run `musicli`. Switch tabs with **Alt+1 / Alt+2 / Alt+3**, `Alt+←/→`, `Tab`, or a mouse click on the tab.
+Run `musicli`. Switch tabs with **Tab / Shift-Tab** or a mouse click on the tab. The header shows what
+plays: title, place in the queue, a progress bar (click it to seek), time and volume.
 
 | key | action |
 |---|---|
 | `Enter` / double-click | play; the queue is the rest of the list from this track |
-| `Space` / `Ctrl-P` | pause; while you are typing a query, `Space` types a space |
-| `Alt+N` / `Alt+P` | next / previous track |
+| `Space` | pause; while you are typing a query it types a space (after `↑`/`↓`, `Enter` or a player key it pauses again) |
+| `Ctrl-P` | pause, always |
+| `Shift+→` / `Shift+←` | next / previous track |
+| `Shift+↑` / `Shift+↓` | volume ±5 |
+| `Ctrl-F` / `Ctrl-B` | seek +10 / −10 s; or click the progress bar |
 | `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove |
 | `Ctrl-R` | ↻ repeat the current track |
-| `Shift+←/→` | seek ±10 s |
-| `Alt+↑/↓` | volume |
 | `Ctrl-S` | search again, bypassing the cache |
-| `Alt+L` | switch language: English ⇄ Russian |
+| `Ctrl-T` | switch language: English ⇄ Russian |
 | `Ctrl-X` | stop |
 | `Ctrl-Q` / `Esc` | close the window (music keeps playing) |
+
+No key needs Alt, so on a Mac it all works without “Use Option as Meta”. Ctrl+arrows and the F-keys are
+left alone too: macOS gives them to Mission Control and the media keys. Where Alt works, the old keys still
+do: `Alt+1/2/3` tabs, `Alt+N/P` track, `Alt+↑/↓` volume, `Alt+L` language.
+
+On macOS the media keys (⏯ ⏭ ⏮), AirPods and Control Center's *Now Playing* control the player as is.
+On Linux bind `musicli pause | next | prev` to keys, or install the `mpv-mpris` plugin.
 
 Commands for hotkeys and status bars:
 
@@ -112,6 +120,9 @@ musicli doctor | paths | version
 ```
 
 - Search goes through yt-dlp on YouTube Music's *songs* tab and takes 5–10 s (a spinner runs in the header).
+- The queue goes to mpv as one playlist file; every other command is sent one at a time, waiting for its reply.
+- The window's status comes from mpv's own events (`observe_property`); fzf gets it over its `--listen` socket,
+  written by zsh itself. Nothing is polled and no process is started per tick.
 - A favorite is fetched once more in the background: the audio file, plus the artist and duration from the track's own page.
 - History only keeps searches you actually played something from.
 
@@ -134,7 +145,7 @@ Everything is set with environment variables:
 | `MUSICLI_ICONS=ascii` | plain ASCII if your font lacks ♥ ⤓ ▶ ❚❚ ■ ↻ ♪ ⌕ ◷ |
 | `MUSICLI_LANG` | `en` or `ru`; overrides `musicli lang` and the locale |
 
-The language is picked in this order: `MUSICLI_LANG`, then the choice saved by `musicli lang` / Alt+L
+The language is picked in this order: `MUSICLI_LANG`, then the choice saved by `musicli lang` / Ctrl-T
 (in `~/.config/musicli/lang`), then the system locale (`ru_*` gives Russian). English otherwise.
 
 ## Development
@@ -147,8 +158,8 @@ scripts/sandbox        # run the player on throwaway data, your favorites stay u
 ```
 bin/musicli       the window (fzf) and CLI commands
 lib/ytmusic.sh    search      lib/fav.sh      favorites, offline cache, artist lookup
-lib/play.sh       queue       lib/status.sh   now-playing line
-lib/ticker.sh     background refresh          lib/ipc   mpv socket client in pure zsh
+lib/play.sh       queue       lib/ui.zsh      header (tabs, status), talking to fzf
+lib/ticker.sh     the status: follows mpv's events      lib/ipc   mpv socket client in pure zsh
 lib/lang.zsh      UI texts (en, ru) and language choice
 ```
 

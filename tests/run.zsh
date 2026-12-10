@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Offline tests for musiCLI: yt-dlp is stubbed, mpv plays to nowhere (--ao=null --ytdl=no).
 # Run: zsh tests/run.zsh   (your real data is never touched: everything lives in a temp folder)
-ROOT=${0:A:h:h}; T=$(mktemp -d "${TMPDIR:-/tmp}/musicli-test.XXXXXX")
+ROOT=${0:A:h:h}; T=$(mktemp -d "${TMPDIR:-/tmp}/musicli-test.XXXXXX"); T=${T:A}   # macOS TMPDIR ends in “/”
 export MUSICLI_HOME=$T/home MUSICLI_RUN=$T/run MUSICLI_ICONS= MUSICLI_UI=$T/ui MUSICLI_LANG=en XDG_CONFIG_HOME=$T/config
 export MUSICLI_MPV_ARGS="--ao=null --ytdl=no"
 mkdir -p $T/bin $MUSICLI_UI
@@ -11,9 +11,9 @@ ok()  { (( pass++ )); print -r -- "  ok  $1"; }
 bad() { (( fail++ )); print -r -- "  FAIL $1"; [[ -n $2 ]] && print -r -- "       $2"; }
 check() { local name=$1; shift; if "$@"; then ok "$name"; else bad "$name"; fi; }
 M=$ROOT/bin/musicli; FAV=$ROOT/lib/fav.sh
-cleanup() { print '{"command":["quit"]}' | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock >/dev/null 2>&1; rm -rf $T; }
+cleanup() { print '{"command":["quit"]}' | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock >/dev/null 2>&1; [[ -n $tk ]] && kill $tk 2>/dev/null; [[ -n $KEEP ]] || rm -rf $T; }
 trap cleanup EXIT                       # KEEP=1 keeps the temp folder for inspection
-[[ -n $KEEP ]] && trap "print -u2 \"kept: $T\"" EXIT
+[[ -n $KEEP ]] && trap "cleanup; print -u2 \"kept: $T\"" EXIT
 
 # yt-dlp stub: search returns N tracks (no artist, like the real one), a download creates a file,
 # -O prints the artist “Band N - Topic” and the duration
@@ -31,6 +31,7 @@ fi
 S
 chmod +x $T/bin/yt-dlp; export PATH=$T/bin:$PATH
 line() { printf 'Song %d :::  :::  ::: id%09d' $1 $1; }
+waitfor() { local i; for i in {1..50}; do eval "$1" 2>/dev/null && return 0; sleep 0.1; done; return 1; }   # 5 s at most
 
 print "tabs"
 print fav > $MUSICLI_UI/mode
@@ -46,7 +47,8 @@ $M prev-tab >/dev/null; check "Shift-Tab goes back fav→hist" test "$(<$MUSICLI
 check "the query carries over" eval '[[ $(FZF_QUERY="abc" $M go fav >/dev/null; <$MUSICLI_UI/q) == abc ]]'
 
 print "favorites"
-$FAV toggle "$(line 1)" >/dev/null; $FAV toggle "$(line 2)" >/dev/null; sleep 0.5
+$FAV toggle "$(line 1)" >/dev/null; $FAV toggle "$(line 2)" >/dev/null
+waitfor '[[ -f $MUSICLI_HOME/cache/id000000001.m4a && $(grep -c " ::: Band " $MUSICLI_HOME/favorites.txt) -eq 2 ]]'   # downloads run detached
 check "2 added"                     test $(wc -l < $MUSICLI_HOME/favorites.txt) -eq 2
 check "downloaded for offline"      test -f $MUSICLI_HOME/cache/id000000001.m4a
 check "list: newest first, with marks" eval '[[ $($FAV list | head -1) == "♥ ⤓ "*"Song 2 "* ]]'
@@ -104,9 +106,43 @@ $ROOT/lib/play.sh "$(line 99)" $T/short.txt
 check "a track missing from the list plays itself, not another" eval '[[ $(get playlist-count) == 1 && $(get "playlist/0/filename") == *id000000099 ]]'
 print hist > $MUSICLI_UI/mode
 check "Enter in history goes back to search" eval '[[ $($M enter "lofi  ·  200 tracks ::: lofi") == disable-search*transform-query* ]]'
-check "Space while typing types a space" eval '[[ $(FZF_ACTION=char FZF_QUERY=abc $M space) == "put( )" ]]'
-check "Space in the list pauses"    eval '[[ $(FZF_ACTION=down FZF_QUERY=abc $M space) == refresh-preview ]]'
-check "Space after Enter pauses"    eval '[[ $(FZF_ACTION=ignore FZF_QUERY=abc $M space) == refresh-preview ]]'
+print 1 > $MUSICLI_UI/typing     # what the change binding does on an edit of the query
+check "Space while typing types a space" eval '[[ $(FZF_QUERY=abc $M space) == "put( )" ]]'
+$M mpv set_property pause false
+print 0 > $MUSICLI_UI/typing     # what the up/down bindings do
+check "Space in the list pauses"    eval '[[ -z $(FZF_QUERY=abc $M space) && $(get pause) == true ]]'
+print 1 > $MUSICLI_UI/typing; FZF_SOCK=x $M enter "$(line 5)" >/dev/null; sleep 0.3
+check "Space after Enter pauses"    eval '[[ $(<$MUSICLI_UI/typing) == 0 && -z $(FZF_QUERY=abc $M space) && $(get pause) == true ]]'
+print 1 > $MUSICLI_UI/typing
+check "Space with an empty query pauses" eval '[[ -z $(FZF_QUERY= $M space) && $(get pause) == false ]]'
+check "the queue goes to mpv as one playlist file" eval '[[ $(grep -c "^#EXTINF:-1,Song " $MUSICLI_RUN/queue.m3u) -eq 200 && -z $(ls $MUSICLI_RUN/queue.*.m3u* 2>/dev/null) ]]'
+
+# the bug that heated Macs: a batch of commands must not deadlock mpv (its replies overflow the 8 KB
+# macOS socket buffer, mpv spins at 100% CPU). 500 commands in one go: all answered, quickly
+typeset -F t0=$EPOCHREALTIME
+n=$(for i in {1..500}; do print '{"command":["get_property","volume"]}'; done | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock | grep -c '"error":"success"')
+check "ipc: 500 commands, no deadlock" eval "(( n == 500 && EPOCHREALTIME - t0 < 5 ))"
+mpvpid=$(pgrep -f "input-ipc-server=$MUSICLI_RUN/mpv.sock" | head -1)
+cpu() { ps -o time= -p $mpvpid | awk '{n=split($1,a,":"); s=0; for(i=1;i<=n;i++) s=s*60+a[i]; print s}'; }  # macOS m:ss.cc, Linux hh:mm:ss
+c0=$(cpu); sleep 3; c1=$(cpu)
+check "mpv stays cool after a 200-track queue" eval "(( c1 - c0 < 2 ))"
+check "ipc: exit 2 when nobody listens" eval 'print "{}" | $ROOT/lib/ipc $T/nope.sock; (( $? == 2 ))'
+
+# the window's status: a real playing source (a sine from lavfi), the ticker keeps $U/status current
+print -r -- 100 > $MUSICLI_UI/cols
+print '{"command":["loadfile","av://lavfi:sine=frequency=440:duration=600"]}' | $ROOT/lib/ipc $MUSICLI_RUN/mpv.sock >/dev/null
+$M mpv set_property pause false
+$ROOT/lib/ticker.sh $$ $MUSICLI_UI </dev/null >/dev/null 2>&1 &!; tk=$!
+waitfor '[[ $(<$MUSICLI_UI/status 2>/dev/null) == "▶  "*$'"'"'\n'"'"'*" / "* ]]'
+check "ticker: status shows ▶, the title and a progress bar" eval '[[ $(<$MUSICLI_UI/status) == "▶  "*$'"'"'\n'"'"'*"●"*"/"*"♪ "* ]]'
+$M mpv set_property pause true
+check "ticker: a pause shows at once" waitfor '[[ $(head -1 $MUSICLI_UI/status) == "❚❚  "* ]]'
+sleep 1; kids=$(pgrep -P $tk | wc -l | tr -d " ")
+check "ticker: starts nothing while paused (just its jq)" test "$kids" -le 1
+read -r bw < $MUSICLI_UI/barw
+FZF_CLICK_HEADER_LINE=3 FZF_CLICK_HEADER_COLUMN=$(( bw / 2 + 1 )) $M click
+check "a click on the bar seeks there" eval '(( $(get percent-pos | cut -d. -f1) >= 45 && $(get percent-pos | cut -d. -f1) <= 55 ))'
+kill $tk 2>/dev/null; tk=""
 $M mpv set_property pause true
 check "mpv: commands get through"   test "$(get pause)" = true
 check "now: what is playing"        eval '[[ $($M now) == "❚❚ "* ]]'

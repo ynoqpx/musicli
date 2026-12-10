@@ -1,13 +1,22 @@
 #!/bin/zsh
 # ipc SOCKET — send commands (JSON, one per stdin line) to the mpv IPC socket and print the replies.
-# No socat/nc needed: zsh speaks unix sockets itself. Exit code 1 if mpv is not listening.
-zmodload zsh/net/socket || exit 1
-zsocket "$1" 2>/dev/null || exit 1
-fd=$REPLY; n=0
-while IFS= read -r l; do [[ -n $l ]] && { print -r -u $fd -- "$l"; (( n++ )); }; done
-# every mpv reply has an "error" field; events (without it) are skipped
-got=0
-while (( got < n )) && IFS= read -t 2 -r -u $fd line; do
-  [[ $line == *'"error":'* ]] && { print -r -- "$line"; (( got++ )); }
+# No socat/nc needed: zsh speaks unix sockets itself.
+# Exit code 2: nobody listens (no mpv, or a stale socket); 1: mpv is there but did not answer within 2 s.
+#
+# One command at a time: send it, read its reply, then the next. Never write a batch first and read later:
+# mpv's replies then fill the socket buffer (8 KB on macOS), mpv spins at 100% CPU retrying the write
+# (its ipc_write_str loops on EAGAIN) and we hang writing to it — a deadlock that heats the laptop for as
+# long as mpv lives. Linux buffers are bigger, so there it took a longer batch, but it is the same bug.
+zmodload zsh/net/socket zsh/zselect || exit 1
+zsocket "$1" 2>/dev/null || exit 2
+fd=$REPLY
+while IFS= read -r l; do
+  [[ -n $l ]] || continue
+  print -r -u $fd -- "$l" || exit 1
+  while :; do                                   # its reply; events (no "error" field) are skipped
+    zselect -t 200 -r $fd || exit 1             # mpv is silent for 2 s: give up
+    IFS= read -r -u $fd line || exit 1          # mpv closed the connection
+    [[ $line == *'"error":'* ]] && { print -r -- "$line"; break; }
+  done
 done
 exec {fd}>&-

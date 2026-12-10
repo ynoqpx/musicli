@@ -31,7 +31,7 @@ if "$root/bin/musicli" doctor; then echo; say "done, run: musicli" "готово
 echo
 say "install what's missing:" "поставь недостающее:"
 echo "  Arch:          sudo pacman -S zsh mpv yt-dlp fzf jq curl deno"
-echo "  macOS:         brew install zsh mpv yt-dlp fzf jq curl deno"
+echo "  macOS:         brew install mpv yt-dlp fzf jq deno      (or all at once: brew install ynoqpx/tap/musicli)"
 say  "  Debian/Ubuntu: sudo apt install zsh mpv jq curl; get fresh yt-dlp, fzf (0.63+) and deno from their GitHub releases" \
      "  Debian/Ubuntu: sudo apt install zsh mpv jq curl; yt-dlp, fzf (0.63+) и deno — свежие версии с их GitHub"
 exit 1

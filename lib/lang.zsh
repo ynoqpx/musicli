@@ -26,10 +26,12 @@ lang_load() { # $1 = en | ru
     unit_m        'm'  unit_h 'h'  unit_d 'd'
     searching     'searching “%s”…'
     not_found     '(nothing found for “%s”, or no network)'
-    footer        "enter play · alt+1/2/3 tabs · alt+l русский · ctrl-l $I_FAV · space pause · alt+n/p track · ctrl-r $I_REP · shift+←/→ seek · alt+↑/↓ volume · ctrl-x stop · ctrl-q quit"
+    footer        "enter play · space pause · shift+←/→ track · shift+↑/↓ volume · ctrl-f/b seek · ctrl-r $I_REP repeat
+tab tabs · ctrl-l $I_FAV · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit"
     nothing       '(nothing)'
     stopped_now   '(stopped)'
     mpv_fail      'mpv did not start (check: musicli doctor)'
+    mpv_busy      'mpv does not answer (busy? try again, or: musicli stop)'
     need_tty      'needs a terminal'
     mktemp_fail   'cannot create %s'
     internal      'this is an internal command of the player window'
@@ -68,12 +70,15 @@ lang_load() { # $1 = en | ru
   musicli stop            stop the music and quit the background mpv
   musicli sync            download all favorites for offline, fill in missing artists
   musicli import FILE [DIR]      merge favorites from a file and downloaded tracks from DIR
-  musicli lang [en|ru|auto]      interface language (also Alt+L in the player)
+  musicli lang [en|ru|auto]      interface language (also Ctrl-T in the player)
   musicli doctor          check dependencies
   musicli paths           where the data lives
   musicli version
 
-In the player: Alt+1 favorites · Alt+2 search · Alt+3 history (or Alt+←/→, Tab, click a tab).
+In the player: Tab / Shift-Tab switch tabs (or click one), Enter plays, Space pauses,
+Shift+←/→ previous/next track, Shift+↑/↓ volume, Ctrl-F/Ctrl-B seek ±10 s (or click the bar).
+No key needs Alt (Option), so it works in any Mac terminal as is; Alt+1/2/3, Alt+N/P, Alt+↑/↓
+and Alt+L still work where Alt does.
 '
   )
   [[ $1 == ru ]] && M+=(
@@ -85,10 +90,12 @@ In the player: Alt+1 favorites · Alt+2 search · Alt+3 history (or Alt+←/→,
     unit_m        'м'  unit_h 'ч'  unit_d 'д'
     searching     'ищу «%s»…'
     not_found     '(по запросу «%s» ничего не нашлось или нет сети)'
-    footer        "enter играть · alt+1/2/3 вкладки · alt+l english · ctrl-l $I_FAV · space пауза · alt+n/p трек · ctrl-r $I_REP · shift+←/→ перемотка · alt+↑/↓ громкость · ctrl-x стоп · ctrl-q выход"
+    footer        "enter играть · space пауза · shift+←/→ трек · shift+↑/↓ громкость · ctrl-f/b перемотка · ctrl-r $I_REP повтор
+tab вкладки · ctrl-l $I_FAV · ctrl-s искать заново · ctrl-t english · ctrl-x стоп · ctrl-q выход"
     nothing       '(ничего)'
     stopped_now   '(остановлено)'
     mpv_fail      'mpv не запустился (проверь: musicli doctor)'
+    mpv_busy      'mpv не отвечает (занят? попробуй ещё раз или: musicli stop)'
     need_tty      'нужен терминал'
     mktemp_fail   'не создать %s'
     internal      'это внутренняя команда окна плеера'
@@ -124,12 +131,15 @@ In the player: Alt+1 favorites · Alt+2 search · Alt+3 history (or Alt+←/→,
   musicli stop            остановить музыку и закрыть фоновый mpv
   musicli sync            докачать избранное для офлайна, дописать исполнителей
   musicli import FILE [DIR]      влить избранное из файла и скачанное из DIR
-  musicli lang [en|ru|auto]      язык интерфейса (в плеере ещё Alt+L)
+  musicli lang [en|ru|auto]      язык интерфейса (в плеере ещё Ctrl-T)
   musicli doctor          проверить зависимости
   musicli paths           где лежат данные
   musicli version
 
-В плеере: Alt+1 избранное · Alt+2 поиск · Alt+3 история (или Alt+←/→, Tab, клик по вкладке).
+В плеере: Tab / Shift-Tab — вкладки (или клик по вкладке), Enter — играть, Space — пауза,
+Shift+←/→ — предыдущий/следующий трек, Shift+↑/↓ — громкость, Ctrl-F/Ctrl-B — перемотка ±10 с
+(или клик по полосе). Ни одна клавиша не требует Alt (Option), поэтому всё работает в любом
+терминале на Mac без настройки; Alt+1/2/3, Alt+N/P, Alt+↑/↓ и Alt+L тоже работают, где есть Alt.
 '
   )
   return 0
