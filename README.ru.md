@@ -6,7 +6,7 @@
 Без аккаунта, без сервера, без браузера: только `mpv` + `yt-dlp` + `fzf` и немного zsh.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2.0-5f8ccf?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.2.1-5f8ccf?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
 ![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
@@ -36,7 +36,7 @@
 - **Одинаково на macOS и Linux.** Ни одна клавиша не требует Alt/Option, в Terminal, iTerm2, kitty и Ghostty ничего не надо настраивать.
 - **Бережёт батарею.** Открытое окно в ожидании не запускает процессов: статус идёт от событий mpv. При воспроизведении расход почти как у одного mpv.
 - **Управление из скриптов:** `musicli pause | next | prev | now` для хоткеев и статус-баров (waybar, polybar, tmux).
-- **Маленький и приватный:** около 500 строк zsh, никакой телеметрии, данные лежат в `~/.local/share/musicli`.
+- **Маленький и приватный:** около 700 строк zsh, никакой телеметрии, данные лежат в `~/.local/share/musicli`.
 
 ## Установка
 
@@ -84,7 +84,7 @@ brew install mpv yt-dlp fzf jq deno                # macOS (zsh и curl уже �
 | `Ctrl-F` / `Ctrl-B` | перемотка +10 / −10 с; или клик по полосе |
 | `Ctrl-L` | ♥ в избранное и скачать для офлайна (⤓); повторно — убрать |
 | `Ctrl-R` | ↻ повтор трека |
-| `Ctrl-S` | искать заново, мимо кеша |
+| `Ctrl-S` | во вкладке поиска: искать заново, мимо кеша |
 | `Ctrl-T` | сменить язык: русский ⇄ английский |
 | `Ctrl-X` | стоп |
 | `Ctrl-Q` / `Esc` | закрыть окно (музыка играет дальше) |
@@ -94,7 +94,8 @@ brew install mpv yt-dlp fzf jq deno                # macOS (zsh и curl уже �
 `Alt+1/2/3` вкладки, `Alt+N/P` трек, `Alt+↑/↓` громкость, `Alt+L` язык.
 
 На macOS медиаклавиши (⏯ ⏭ ⏮), AirPods и «Исполняется» в Пункте управления управляют плеером сами.
-На Linux повесь `musicli pause | next | prev` на клавиши или поставь плагин `mpv-mpris`.
+На Linux поставь плагин `mpv-mpris` (`sudo pacman -S mpv-mpris`, `sudo apt install mpv-mpris`): musicli сам его
+найдёт и подключит, после установки один раз выполни `musicli stop`. Или повесь `musicli pause | next | prev` на клавиши.
 
 Команды для хоткеев и статус-бара:
 
@@ -131,7 +132,7 @@ musicli doctor | paths | version
 | `~/.local/share/musicli/favorites.txt` | избранное, строка `Исполнитель — Название ::: 3:59 ::: Исполнитель ::: id` |
 | `~/.local/share/musicli/cache/` | скачанное избранное |
 | `~/.local/share/musicli/history.txt`, `search/` | история и кеш поиска |
-| `$XDG_RUNTIME_DIR/musicli/` | сокет mpv и состояние окон (только твоё, `0700`) |
+| `$XDG_RUNTIME_DIR/musicli/` (macOS: `$TMPDIR/musicli-<uid>/`) | сокет mpv и состояние окон (только твоё, `0700`) |
 
 ## Настройки
 
@@ -140,7 +141,7 @@ musicli doctor | paths | version
 | переменная | что делает |
 |---|---|
 | `MUSICLI_HOME` | папка данных (по умолчанию `~/.local/share/musicli`) |
-| `MUSICLI_RUN` | папка для сокетов (по умолчанию `$XDG_RUNTIME_DIR/musicli`) |
+| `MUSICLI_RUN` | папка для сокетов (по умолчанию `$XDG_RUNTIME_DIR/musicli`, на macOS `$TMPDIR/musicli-<uid>`) |
 | `MUSICLI_MPV_ARGS` | свои опции mpv, например `--volume=50` |
 | `MUSICLI_ICONS=ascii` | простые символы, если шрифт не рисует ♥ ⤓ ▶ ❚❚ ■ ↻ ♪ ⌕ ◷ |
 | `MUSICLI_LANG` | `en` или `ru`; важнее `musicli lang` и локали |

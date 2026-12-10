@@ -93,6 +93,14 @@ goto() { # $1 = tab; prints fzf actions. The typed query carries over to the new
 }
 
 # ---------- player ----------
+# mpv-mpris (media keys, desktop “now playing” on Linux): --no-config keeps mpv from loading scripts by
+# itself, so it is passed with --script. macOS needs none: mpv talks to Now Playing on its own.
+find_mpris() { # → array mpris (empty: not found)
+  mpris=()
+  [[ $OSTYPE == darwin* ]] && return
+  mpris=( ${XDG_CONFIG_HOME:-$HOME/.config}/mpv/scripts/mpris.so(N) /etc/mpv/scripts/mpris.so(N)
+          /usr/lib{,64,/*}/mpv-mpris/mpris.so(N) /usr/local/lib/mpv-mpris/mpris.so(N) )
+}
 mpv_alive() { print -r -- '{"command":["get_property","mpv-version"]}' | "$IPC" "$SOCK" >/dev/null; }   # exit code of ipc
 start_mpv() {
   # a stale socket from a crashed mpv (nobody listens: ipc exit 2). A busy mpv (exit 1) is left alone,
@@ -102,10 +110,11 @@ start_mpv() {
     # --no-config: independent of the user's mpv.conf. Own options: MUSICLI_MPV_ARGS="--volume=50 ..."
     # detached: mpv and what it runs (yt-dlp, deno) never get the terminal; music also survives closing it.
     # No on-screen scripts (osc, stats, console): there is no screen. Media keys and Now Playing work
-    # by themselves on macOS; on Linux they need the mpv-mpris plugin.
+    # by themselves on macOS; on Linux they need the mpv-mpris plugin, which --no-config would not load.
+    local -a mpris; find_mpris
     detached mpv --idle --no-config --no-video --no-terminal --force-window=no --osc=no \
         --load-stats-overlay=no --load-osd-console=no --ytdl-format='bestaudio/best' --volume=70 \
-        --loop-playlist=inf --prefetch-playlist=yes ${MUSICLI_DEBUG:+--log-file=$MUSICLI_DEBUG.mpv} ${=MUSICLI_MPV_ARGS} \
+        --loop-playlist=inf --prefetch-playlist=yes ${mpris:+--script=$mpris[1]} ${MUSICLI_DEBUG:+--log-file=$MUSICLI_DEBUG.mpv} ${=MUSICLI_MPV_ARGS} \
         --input-ipc-server="$SOCK" </dev/null >/dev/null 2>&1 &!
     local i; for i in {1..50}; do [[ -S $SOCK ]] && break; zselect -t 10; done
     [[ -S $SOCK ]] && mpv_alive || die "$M[mpv_fail]"
@@ -189,6 +198,9 @@ doctor() {
   else msg doc_miss "$M[doc_nojs]"; print; ok=0; fi
   if (( $+commands[fzf] )) && ! fzf --version | awk '{split($1,v,"."); exit !(v[1]>0 || v[2]>=63)}'; then
     msg doc_oldfzf "$(fzf --version | cut -d' ' -f1)"; print; ok=0
+  fi
+  if [[ $OSTYPE != darwin* ]]; then local -a mpris; find_mpris
+    if (( $#mpris )); then msg doc_ok "mpv-mpris"; else print -rn -- "$M[doc_nompris]"; fi; print
   fi
   (( ok )) && print -r -- "$M[doc_good]" || { print -r -- "$M[doc_bad]"; return 1; }
 }

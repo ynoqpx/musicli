@@ -6,7 +6,7 @@
 No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zsh.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2.0-5f8ccf?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.2.1-5f8ccf?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
 ![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
@@ -36,7 +36,7 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 - **Works the same on macOS and Linux.** No key needs Alt/Option, so nothing to set up in Terminal, iTerm2, kitty or Ghostty.
 - **Light on the battery.** An open window starts no processes while it waits: the status follows mpv's events. Playing costs about what mpv alone does.
 - **Scriptable:** `musicli pause | next | prev | now` for hotkeys and status bars (waybar, polybar, tmux).
-- **Small and private:** about 500 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
+- **Small and private:** about 700 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
 
 ## Install
 
@@ -84,7 +84,7 @@ plays: title, place in the queue, a progress bar (click it to seek), time and vo
 | `Ctrl-F` / `Ctrl-B` | seek +10 / −10 s; or click the progress bar |
 | `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove |
 | `Ctrl-R` | ↻ repeat the current track |
-| `Ctrl-S` | search again, bypassing the cache |
+| `Ctrl-S` | in the search tab: search again, bypassing the cache |
 | `Ctrl-T` | switch language: English ⇄ Russian |
 | `Ctrl-X` | stop |
 | `Ctrl-Q` / `Esc` | close the window (music keeps playing) |
@@ -94,7 +94,8 @@ left alone too: macOS gives them to Mission Control and the media keys. Where Al
 do: `Alt+1/2/3` tabs, `Alt+N/P` track, `Alt+↑/↓` volume, `Alt+L` language.
 
 On macOS the media keys (⏯ ⏭ ⏮), AirPods and Control Center's *Now Playing* control the player as is.
-On Linux bind `musicli pause | next | prev` to keys, or install the `mpv-mpris` plugin.
+On Linux install the `mpv-mpris` plugin (`sudo pacman -S mpv-mpris`, `sudo apt install mpv-mpris`): musicli finds
+and loads it by itself, then run `musicli stop` once to restart mpv. Or bind `musicli pause | next | prev` to keys.
 
 Commands for hotkeys and status bars:
 
@@ -131,7 +132,7 @@ musicli doctor | paths | version
 | `~/.local/share/musicli/favorites.txt` | favorites, one per line: `Artist — Title ::: 3:59 ::: Artist ::: id` |
 | `~/.local/share/musicli/cache/` | downloaded favorites |
 | `~/.local/share/musicli/history.txt`, `search/` | history and search cache |
-| `$XDG_RUNTIME_DIR/musicli/` | mpv socket and per-window state (yours only, `0700`) |
+| `$XDG_RUNTIME_DIR/musicli/` (macOS: `$TMPDIR/musicli-<uid>/`) | mpv socket and per-window state (yours only, `0700`) |
 
 ## Configuration
 
@@ -140,7 +141,7 @@ Everything is set with environment variables:
 | variable | what it does |
 |---|---|
 | `MUSICLI_HOME` | data folder (default `~/.local/share/musicli`) |
-| `MUSICLI_RUN` | runtime folder for sockets (default `$XDG_RUNTIME_DIR/musicli`) |
+| `MUSICLI_RUN` | runtime folder for sockets (default `$XDG_RUNTIME_DIR/musicli`, on macOS `$TMPDIR/musicli-<uid>`) |
 | `MUSICLI_MPV_ARGS` | extra mpv options, e.g. `--volume=50` |
 | `MUSICLI_ICONS=ascii` | plain ASCII if your font lacks ♥ ⤓ ▶ ❚❚ ■ ↻ ♪ ⌕ ◷ |
 | `MUSICLI_LANG` | `en` or `ru`; overrides `musicli lang` and the locale |
