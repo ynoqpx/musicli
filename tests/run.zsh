@@ -21,15 +21,21 @@ cat > $T/bin/yt-dlp <<'S'
 #!/bin/zsh
 end=30 out="" url="" pr="" dl=1 js="" urls=()
 while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; -J) js=1;; --no-simulate) ;; -*) ;; *) url=$1; urls+=$1;; esac; shift; done
-if [[ -n $js && $url == */browse/MPREb_* ]]; then   # albums, one JSON line each (as yt-dlp -J with several links)
+if [[ -n $js && ( $url == */browse/MPREb_* || $url == *list=OLAK5uy_rel* ) ]]; then   # albums, one JSON line each (as yt-dlp -J with several links)
   for url in $urls; do
-    n=${url: -2}; n=$((10#$n)); a="Band X - Topic"; (( n == 4 )) && a="Other"; [[ $url == *many* ]] && a="Many"
+    n=${url: -2}; n=$((10#$n)); a="Band X - Topic"; (( n == 4 )) && a="Other"; [[ $url == *many* ]] && a="Many"; [[ $url == *rel* ]] && a="Relband - Topic"
     (( n == 3 )) && { print -r -- '{"title":"Album - Record 3","channel":"Band X - Topic","release_year":1999,"entries":[]}'; continue; }
     print -r -- "{\"id\":\"OLAK5uy_x$n\",\"original_url\":\"$url\",\"title\":\"Album - Record $n\",\"channel\":\"$a\",\"release_year\":$((2000 + n)),\"entries\":[{\"id\":\"id00000050$n\",\"title\":\"Track A$n\",\"duration\":185,\"channel\":\"$a\"},{\"id\":\"id00000060$n\",\"title\":\"Track B$n\",\"duration\":61.0}]}"
   done; exit 0
 fi
 [[ -n $pr && -z $out ]] && dl=0
 if [[ $url == *nobody* ]]; then :           # finds nothing
+elif [[ $url == *music.youtube.com/search*relband*'#artists' ]]; then   # an artist whose channel has Releases
+  print https://music.youtube.com/browse/UCrelband0123456789abcde
+elif [[ $url == *'#artists' ]]; then :      # no artist channel: the albums search is used
+elif [[ $url == */channel/UCrelband0123456789abcde/releases ]]; then   # 70 releases, a repeat, one without a title
+  for i in {1..70}; do printf 'OLAK5uy_rel%02d\tRelease %d\tRelband - Topic\n' $i $i; done
+  printf 'OLAK5uy_rel01\tRelease 1\tRelband - Topic\nOLAK5uy_rel99\tNA\tNA\n'
 elif [[ $url == *music.youtube.com/search*many*'#albums' ]]; then   # an artist with 50 albums
   for i in {1..50}; do printf 'https://music.youtube.com/browse/MPREb_many00%02d\n' $i; done | head -$end
 elif [[ $url == *music.youtube.com/search*'#albums' ]]; then   # albums: links only; 3 by “Band X”, 1 by someone else
@@ -102,6 +108,11 @@ out=$($M search "@ band x ")
 check "@artist: the artist's albums, nothing else" eval '[[ $(print -r -- "$out" | tr "\n" "|") == "◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001|◉ Record 2 — Band X · 2002 ::: 2 ::: Band X ::: album:MPREb_alb000002|" ]]'
 check "@artist: album tracks are cached" eval '[[ $(head -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track A1 ::: 3:05 ::: Band X ::: id000000501" && $(tail -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track B1 ::: 1:01 ::: Band X ::: id000000601" ]]'
 check "@artist: up to 60 albums, in the search order" eval '[[ $($M search "@many" | wc -l) -eq 49 && $($M search "@many" | sed -n 2p) == "◉ Record 2 — Many · 2002 ::: "* ]]'
+rel=$($M search "@relband")
+check "@artist: every release of the artist's channel" eval '[[ $(print -r -- "$rel" | wc -l) -eq 70 && ${rel%%$'"'"'\n'"'"'*} == "◉ Release 1 — Relband :::  ::: Relband ::: album:OLAK5uy_rel01" ]]'
+$M enter "$(print -r -- "$rel" | sed -n 5p)" >/dev/null
+check "a release opens: its tracks are read then" eval '[[ $($M list-now | head -1) == "Relband — Track A5 ::: 3:05 ::: Relband ::: id000000505" ]]'
+rm -f $MUSICLI_UI/open.res
 check "@x: too short, no search" test -z "$(rm -f $MUSICLI_UI/cur; $M search "@x")"
 $M search "@band x" >/dev/null
 alb1=$(print -r -- "$out" | head -1)

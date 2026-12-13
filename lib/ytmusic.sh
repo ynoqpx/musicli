@@ -3,9 +3,9 @@
 #   ytmusic.sh "query" [N]       song search (the “songs” tab) → lines "title :::  :::  ::: id"
 #   ytmusic.sh --radio ID [N]    the track's radio (YouTube Music's own endless mix of similar songs, the
 #                                track itself first) → lines "Artist — Title ::: 3:59 ::: Artist ::: id"
-#   ytmusic.sh --albums "artist" DIR [N]   the artist's albums (YouTube Music's “albums” tab) → lines
-#                                "Album — Artist · 1986 ::: 8 ::: Artist ::: album:ID"; each album's
-#                                tracks are saved to DIR/ID.txt (lines as for the radio)
+#   ytmusic.sh --albums "artist" DIR [N]   the artist's albums (the Releases of their channel, else the albums search) → lines
+#                                "Album — Artist · 1986 ::: 8 ::: Artist ::: album:ID"; albums found by
+#                                the search also get their tracks saved to DIR/ID.txt (lines as for the radio)
 #   ytmusic.sh --album ID DIR    one album: its tracks to DIR/ID.txt, prints its album line
 : ${MUSICLI_ROOT:=${0:A:h:h}}; . "$MUSICLI_ROOT/lib/env.zsh"
 # one album per yt-dlp -J line (stdin) → its tracks to $1/ID.txt, its album line to stdout. ID is the one the
@@ -43,6 +43,22 @@ fi
 if [[ $1 == --albums ]]; then
   q="$2" dir="$3" n="${4:-60}"; [[ -n $q && -n $dir ]] || exit 1
   mkdir -p "$dir"; enc=$(jq -rn --arg q "$q" '$q|@uri')
+  # 1) the whole discography: the artist's channel (the first “artists” result), its Releases tab, newest
+  #    first. One request lists every album and single with its title; the tracks are read when one opens.
+  ch=$(yt-dlp --no-warnings --flat-playlist --playlist-end 3 --print '%(url)s' \
+      "https://music.youtube.com/search?q=${enc}#artists" 2>/dev/null |
+      sed -nE 's#.*/(browse|channel)/(UC[A-Za-z0-9_-]{22}).*#\2#p' | head -1)
+  if [[ -n $ch ]]; then
+    out=$(yt-dlp --no-warnings --flat-playlist --playlist-end 300 \
+        --print $'%(id)s\t%(title)s\t%(playlist_channel,playlist_uploader,channel,uploader)s' \
+        "https://www.youtube.com/channel/$ch/releases" 2>/dev/null |
+      Q="$q" awk -F'\t' '$1 ~ /^[A-Za-z0-9_-]+$/ && length($1) >= 8 && $2 != "" && $2 != "NA" && !seen[$1]++ {
+        a = $3; sub(/ - Topic$/, "", a); if (a == "NA" || a == "") a = ENVIRON["Q"]
+        t = $2; gsub(/ ::: /, " : ", t); gsub(/ ::: /, " : ", a)
+        print t " — " a " :::  ::: " a " ::: album:" $1 }')
+    [[ -n $out ]] && { print -r -- "$out"; exit; }
+  fi
+  # 2) otherwise the albums search (YouTube gives about 25 there):
   # the search gives only links (no titles), so every album is read: P yt-dlp at once, each reads its
   # share of the list in one run (one start, not one per album); the shares keep the search order
   ids=( ${(f)"$(yt-dlp --no-warnings --flat-playlist --playlist-end "$n" --print '%(url)s' \
