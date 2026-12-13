@@ -19,6 +19,7 @@ typeset -gA M
 lang_load() { # $1 = en | ru
   M=(
     tab_fav       'favorites'
+    tab_alb       'albums'
     tab_res       'search'
     tab_hist      'history'
     hist_empty    '(no history yet: searches you played something from show up here)'
@@ -30,8 +31,18 @@ lang_load() { # $1 = en | ru
     radio_fail    '(no radio for “%s”, or no network)'
     radio_none    'radio: nothing plays and no track is selected'
     not_found     '(nothing found for “%s”, or no network)'
+    alb_empty     '(no albums yet: search “@artist” in the search tab, ctrl-l on an album keeps it here)'
+    alb_back      '← back to the albums'
+    alb_searching 'looking for albums of “%s”…'
+    alb_loading   'loading the album “%s”…'
+    alb_none      '(no albums for “%s”, or no network)'
+    alb_fail      '(the album did not load: no network?)'
+    alb_open      '%s · %s tracks'
+    not_album     'not an album'
+    alb_added     'album added to favorites: %s'
+    alb_removed   'album removed from favorites: %s'
     footer        "enter play · space pause · shift+←/→ track · shift+↑/↓ volume · ctrl-f/b seek · ctrl-r $I_REP repeat
-tab tabs · ctrl-l $I_FAV · ctrl-o radio · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit"
+tab tabs · @artist albums · ctrl-l $I_FAV · ctrl-o radio · ctrl-s search again · ctrl-t русский · ctrl-x stop · ctrl-q quit"
     nothing       '(nothing)'
     stopped_now   '(stopped)'
     mpv_fail      'mpv did not start (check: musicli doctor)'
@@ -84,12 +95,14 @@ tab tabs · ctrl-l $I_FAV · ctrl-o radio · ctrl-s search again · ctrl-t ру�
 In the player: Tab / Shift-Tab switch tabs (or click one), Enter plays, Space pauses,
 Shift+←/→ previous/next track, Shift+↑/↓ volume, Ctrl-F/Ctrl-B seek ±10 s (or click the bar),
 Ctrl-O radio: songs like the selected track.
-No key needs Alt (Option), so it works in any Mac terminal as is; Alt+1/2/3, Alt+N/P, Alt+↑/↓
+Search “@artist” for the albums of an artist: Enter opens an album, Ctrl-L keeps it in the albums tab.
+No key needs Alt (Option), so it works in any Mac terminal as is; Alt+1…4, Alt+N/P, Alt+↑/↓
 and Alt+L still work where Alt does.
 '
   )
   [[ $1 == ru ]] && M+=(
     tab_fav       'избранное'
+    tab_alb       'альбомы'
     tab_res       'поиск'
     tab_hist      'история'
     hist_empty    '(история пуста: здесь появятся поиски, из которых ты что-то слушал)'
@@ -101,8 +114,18 @@ and Alt+L still work where Alt does.
     radio_fail    '(для «%s» радио нет или нет сети)'
     radio_none    'радио: ничего не играет и трек не выбран'
     not_found     '(по запросу «%s» ничего не нашлось или нет сети)'
+    alb_empty     '(альбомов пока нет: найди «@исполнитель» во вкладке поиска, ctrl-l на альбоме добавит его сюда)'
+    alb_back      '← назад к альбомам'
+    alb_searching 'ищу альбомы «%s»…'
+    alb_loading   'загружаю альбом «%s»…'
+    alb_none      '(альбомов «%s» не нашлось или нет сети)'
+    alb_fail      '(альбом не загрузился: нет сети?)'
+    alb_open      '%s · треков: %s'
+    not_album     'это не альбом'
+    alb_added     'альбом в избранном: %s'
+    alb_removed   'альбом убран из избранного: %s'
     footer        "enter играть · space пауза · shift+←/→ трек · shift+↑/↓ громкость · ctrl-f/b перемотка · ctrl-r $I_REP повтор
-tab вкладки · ctrl-l $I_FAV · ctrl-o радио · ctrl-s искать заново · ctrl-t english · ctrl-x стоп · ctrl-q выход"
+tab вкладки · @артист альбомы · ctrl-l $I_FAV · ctrl-o радио · ctrl-s искать заново · ctrl-t english · ctrl-x стоп · ctrl-q выход"
     nothing       '(ничего)'
     stopped_now   '(остановлено)'
     mpv_fail      'mpv не запустился (проверь: musicli doctor)'
@@ -127,6 +150,9 @@ tab вкладки · ctrl-l $I_FAV · ctrl-o радио · ctrl-s искать 
     imported      'добавлено треков: %s, скопировано файлов: %s'
     lang_set      'язык: %s'
     lang_fixed    'язык задан переменной MUSICLI_LANG=%s'
+    lang_usage    'musicli lang [en | ru | auto]'
+    import_usage  'musicli import FILE [DIR]'
+    doc_ok        '  ok   %s'
     doc_miss      '  НЕТ  %s'
     doc_js        'js-движок для yt-dlp'
     doc_nojs      'deno (или node/bun): без него yt-dlp часто не может играть YouTube'
@@ -151,8 +177,10 @@ tab вкладки · ctrl-l $I_FAV · ctrl-o радио · ctrl-s искать 
 
 В плеере: Tab / Shift-Tab — вкладки (или клик по вкладке), Enter — играть, Space — пауза,
 Shift+←/→ — предыдущий/следующий трек, Shift+↑/↓ — громкость, Ctrl-F/Ctrl-B — перемотка ±10 с
-(или клик по полосе), Ctrl-O — радио: похожие на выбранный трек. Ни одна клавиша не требует
-Alt (Option), поэтому всё работает в любом терминале на Mac без настройки; Alt+1/2/3, Alt+N/P,
+(или клик по полосе), Ctrl-O — радио: похожие на выбранный трек.
+Поиск «@исполнитель» покажет его альбомы: Enter открывает альбом, Ctrl-L кладёт его во вкладку альбомов.
+Ни одна клавиша не требует Alt (Option), поэтому всё работает в любом терминале на Mac без
+настройки; Alt+1…4, Alt+N/P,
 Alt+↑/↓ и Alt+L тоже работают, где есть Alt.
 '
   )
