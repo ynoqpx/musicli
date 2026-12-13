@@ -69,7 +69,8 @@ sudo pacman -S zsh mpv yt-dlp fzf jq curl deno     # Arch
 brew install mpv yt-dlp fzf jq deno                # macOS (zsh и curl уже есть в системе)
 ```
 
-Обновление: `git -C ~/.local/src/musicli pull`. Удаление: `install.sh --uninstall` (избранное останется).
+Обновление: `brew update && brew upgrade musicli` (Homebrew) или `git -C ~/.local/src/musicli pull` (git); потом один раз `musicli stop`, чтобы перезапустить mpv.
+Удаление: `install.sh --uninstall` (избранное останется).
 
 ## Как пользоваться
 
