@@ -22,7 +22,8 @@ cat > $T/bin/yt-dlp <<'S'
 end=30 out="" url="" pr="" dl=1 js=""
 while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; -J) js=1;; --no-simulate) ;; -*) ;; *) url=$1;; esac; shift; done
 [[ -n $pr && -z $out ]] && dl=0
-if [[ $url == *music.youtube.com/search*'#albums' ]]; then   # albums: links only; 3 by “Band X”, 1 by someone else
+if [[ $url == *nobody* ]]; then :           # finds nothing
+elif [[ $url == *music.youtube.com/search*'#albums' ]]; then   # albums: links only; 3 by “Band X”, 1 by someone else
   for i in 1 2 3 4; do print "https://music.youtube.com/browse/MPREb_alb00000$i"; done
 elif [[ -n $js && $url == */browse/MPREb_alb* ]]; then   # one album: title, artist, its tracks
   n=${url##*alb00000}; a="Band X - Topic"; (( n == 4 )) && a="Other"
@@ -116,7 +117,7 @@ check "an album missing from the cache is read again" eval '[[ $($M list-now | h
 $M like "♥ ◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001" >/dev/null; rm -f $MUSICLI_UI/open.alb
 check "Ctrl-L again removes it" eval '[[ ! -s $MUSICLI_HOME/albums.txt && $($M list-now) == "(no albums yet"* ]]'
 check "not an album is not added" eval '[[ $($FAV album-toggle "x ::: ::: ::: id000000001") == "not an album" ]]'
-check "no albums: says so" eval '[[ $(rm -f $MUSICLI_UI/open.res; print res > $MUSICLI_UI/mode; PATH=$T/none:/usr/bin:/bin $M search "@nobody here") == "(no albums for “nobody here”"* ]]'
+check "no albums: says so" eval '[[ $(rm -f $MUSICLI_UI/open.res; print res > $MUSICLI_UI/mode; $M search "@nobody here") == "(no albums for “nobody here”"* ]]'
 $M search lofi >/dev/null                # back to the track list the player tests use
 
 print "language"
