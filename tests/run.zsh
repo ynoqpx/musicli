@@ -21,7 +21,7 @@ cat > $T/bin/yt-dlp <<'S'
 #!/bin/zsh
 end=30 out="" url="" pr="" dl=1 js="" urls=()
 while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; -J) js=1;; --no-simulate) ;; -*) ;; *) url=$1; urls+=$1;; esac; shift; done
-if [[ -n $js && ( $url == */browse/MPREb_* || $url == *list=OLAK5uy_rel* ) ]]; then   # albums, one JSON line each (as yt-dlp -J with several links)
+if [[ -n $js && $url == */browse/MPREb_* ]]; then   # albums, one JSON line each (as yt-dlp -J with several links)
   for url in $urls; do
     n=${url: -2}; n=$((10#$n)); a="Band X - Topic"; (( n == 4 )) && a="Other"; [[ $url == *many* ]] && a="Many"; [[ $url == *rel* ]] && a="Relband - Topic"
     (( n == 3 )) && { print -r -- '{"title":"Album - Record 3","channel":"Band X - Topic","release_year":1999,"entries":[]}'; continue; }
@@ -33,9 +33,6 @@ if [[ $url == *nobody* ]]; then :           # finds nothing
 elif [[ $url == *music.youtube.com/search*relband*'#artists' ]]; then   # an artist whose channel has Releases
   print https://music.youtube.com/browse/UCrelband0123456789abcde
 elif [[ $url == *'#artists' ]]; then :      # no artist channel: the albums search is used
-elif [[ $url == */channel/UCrelband0123456789abcde/releases ]]; then   # 70 releases, a repeat, one without a title
-  for i in {1..70}; do printf 'OLAK5uy_rel%02d\tRelease %d\tRelband - Topic\n' $i $i; done
-  printf 'OLAK5uy_rel01\tRelease 1\tRelband - Topic\nOLAK5uy_rel99\tNA\tNA\n'
 elif [[ $url == *music.youtube.com/search*many*'#albums' ]]; then   # an artist with 50 albums
   for i in {1..50}; do printf 'https://music.youtube.com/browse/MPREb_many00%02d\n' $i; done | head -$end
 elif [[ $url == *music.youtube.com/search*'#albums' ]]; then   # albums: links only; 3 by “Band X”, 1 by someone else
@@ -52,7 +49,33 @@ else id=${url##*v=}
   (( dl )) && { f=${out//\%\(id\)s/$id}; f=${f//\%\(ext\)s/m4a}; print x > $f; }
 fi
 S
-chmod +x $T/bin/yt-dlp; export PATH=$T/bin:$PATH
+# curl stub: YouTube Music's API. The artist page: an “Albums” shelf (2 of them, a “more” button), a “Singles”
+# shelf, a “Videos” shelf; behind “more”: all 70 albums
+cat > $T/bin/curl <<'S'
+#!/bin/zsh
+d=""; while (( $# )); do [[ $1 == --data ]] && { d=$2; shift; }; shift; done
+b=$(print -r -- "$d" | jq -r .browseId)
+two() { jq -cn --arg id "$1" --arg t "$2" --arg k "$3" --arg y "$4" '{musicTwoRowItemRenderer: {title: {runs: [{text: $t}]},
+  subtitle: {runs: [{text: $k}, {text: " • "}, {text: $y}]}, navigationEndpoint: {browseEndpoint: {browseId: $id}}}}'; }
+case $b in
+  UCrelband0123456789abcde)
+    jq -cn --argjson a1 "$(two MPREb_rel01 'Release 1' Album 2001)" --argjson a2 "$(two MPREb_rel02 'Release 2' Album 2002)" \
+      --argjson s1 "$(two MPREb_rel71 'One Single' Single 2020)" '{header: {musicImmersiveHeaderRenderer: {title: {runs: [{text: "Relband"}]}}},
+      contents: {singleColumnBrowseResultsRenderer: {tabs: [{tabRenderer: {content: {sectionListRenderer: {contents: [
+        {musicCarouselShelfRenderer: {header: {musicCarouselShelfBasicHeaderRenderer: {title: {runs: [{text: "Albums"}]},
+           moreContentButton: {buttonRenderer: {navigationEndpoint: {browseEndpoint: {browseId: "MPADUCrelband", params: "p1"}}}}}},
+         contents: [$a1, $a2]}},
+        {musicCarouselShelfRenderer: {header: {musicCarouselShelfBasicHeaderRenderer: {title: {runs: [{text: "Singles"}]}}}, contents: [$s1]}},
+        {musicCarouselShelfRenderer: {header: {musicCarouselShelfBasicHeaderRenderer: {title: {runs: [{text: "Videos",
+           navigationEndpoint: {browseEndpoint: {browseId: "VLOLAK5uy_videos"}}}]}}}, contents: []}}]}}}}]}}}' ;;
+  MPADUCrelband)
+    [[ $(print -r -- "$d" | jq -r .params) == p1 ]] || exit 22
+    for i in {1..70}; do two $(printf 'MPREb_rel%02d' $i) "Release $i" Album $((2000 + i)); done | jq -cs '{contents: {singleColumnBrowseResultsRenderer:
+      {tabs: [{tabRenderer: {content: {sectionListRenderer: {contents: [{gridRenderer: {items: .}}]}}}}]}}}' ;;
+  *) exit 22 ;;
+esac
+S
+chmod +x $T/bin/yt-dlp $T/bin/curl; export PATH=$T/bin:$PATH
 line() { printf 'Song %d :::  :::  ::: id%09d' $1 $1; }
 waitfor() { local i; for i in {1..50}; do eval "$1" 2>/dev/null && return 0; sleep 0.1; done; return 1; }   # 5 s at most
 
@@ -109,7 +132,7 @@ check "@artist: the artist's albums, nothing else" eval '[[ $(print -r -- "$out"
 check "@artist: album tracks are cached" eval '[[ $(head -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track A1 ::: 3:05 ::: Band X ::: id000000501" && $(tail -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track B1 ::: 1:01 ::: Band X ::: id000000601" ]]'
 check "@artist: up to 60 albums, in the search order" eval '[[ $($M search "@many" | wc -l) -eq 49 && $($M search "@many" | sed -n 2p) == "◉ Record 2 — Many · 2002 ::: "* ]]'
 rel=$($M search "@relband")
-check "@artist: every release of the artist's channel" eval '[[ $(print -r -- "$rel" | wc -l) -eq 70 && ${rel%%$'"'"'\n'"'"'*} == "◉ Release 1 — Relband :::  ::: Relband ::: album:OLAK5uy_rel01" ]]'
+check "@artist: the whole discography from the artist's page" eval '[[ $(print -r -- "$rel" | wc -l) -eq 71 && ${rel%%$'"'"'\n'"'"'*} == "◉ Release 1 — Relband · 2001 :::  ::: Relband ::: album:MPREb_rel01" && $(print -r -- "$rel" | tail -1) == "◉ One Single — Relband · Single · 2020 :::  ::: Relband ::: album:MPREb_rel71" ]]'
 $M enter "$(print -r -- "$rel" | sed -n 5p)" >/dev/null
 check "a release opens: its tracks are read then" eval '[[ $($M list-now | head -1) == "Relband — Track A5 ::: 3:05 ::: Relband ::: id000000505" ]]'
 rm -f $MUSICLI_UI/open.res
