@@ -19,18 +19,21 @@ trap cleanup EXIT                       # KEEP=1 keeps the temp folder for inspe
 # -O prints the artist “Band N - Topic” and the duration
 cat > $T/bin/yt-dlp <<'S'
 #!/bin/zsh
-end=30 out="" url="" pr="" dl=1 js=""
-while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; -J) js=1;; --no-simulate) ;; -*) ;; *) url=$1;; esac; shift; done
+end=30 out="" url="" pr="" dl=1 js="" urls=()
+while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; -J) js=1;; --no-simulate) ;; -*) ;; *) url=$1; urls+=$1;; esac; shift; done
+if [[ -n $js && $url == */browse/MPREb_* ]]; then   # albums, one JSON line each (as yt-dlp -J with several links)
+  for url in $urls; do
+    n=${url: -2}; n=$((10#$n)); a="Band X - Topic"; (( n == 4 )) && a="Other"; [[ $url == *many* ]] && a="Many"
+    (( n == 3 )) && { print -r -- '{"title":"Album - Record 3","channel":"Band X - Topic","release_year":1999,"entries":[]}'; continue; }
+    print -r -- "{\"id\":\"OLAK5uy_x$n\",\"original_url\":\"$url\",\"title\":\"Album - Record $n\",\"channel\":\"$a\",\"release_year\":$((2000 + n)),\"entries\":[{\"id\":\"id00000050$n\",\"title\":\"Track A$n\",\"duration\":185,\"channel\":\"$a\"},{\"id\":\"id00000060$n\",\"title\":\"Track B$n\",\"duration\":61.0}]}"
+  done; exit 0
+fi
 [[ -n $pr && -z $out ]] && dl=0
 if [[ $url == *nobody* ]]; then :           # finds nothing
+elif [[ $url == *music.youtube.com/search*many*'#albums' ]]; then   # an artist with 50 albums
+  for i in {1..50}; do printf 'https://music.youtube.com/browse/MPREb_many00%02d\n' $i; done | head -$end
 elif [[ $url == *music.youtube.com/search*'#albums' ]]; then   # albums: links only; 3 by “Band X”, 1 by someone else
   for i in 1 2 3 4; do print "https://music.youtube.com/browse/MPREb_alb00000$i"; done
-elif [[ -n $js && $url == */browse/MPREb_alb* ]]; then   # one album: title, artist, its tracks
-  n=${url##*alb00000}; a="Band X - Topic"; (( n == 4 )) && a="Other"
-  [[ $n == 3 ]] && { print -r -- '{"title":"Album - Record 3","channel":"Band X - Topic","release_year":1999,"entries":[]}'; exit 0; }
-  print -r -- "{\"title\":\"Album - Record $n\",\"channel\":\"$a\",\"release_year\":200$n,\"entries\":[
-    {\"id\":\"id00000050$n\",\"title\":\"Track A$n\",\"duration\":185,\"channel\":\"$a\"},
-    {\"id\":\"id00000060$n\",\"title\":\"Track B$n\",\"duration\":61.0}]}"
 elif [[ $url == *music.youtube.com/search* ]]; then
   for i in {1..$end}; do printf 'Song %d :::  :::  ::: id%09d\n' $i $i; done
 elif [[ $url == *list=RDAMVM* ]]; then     # radio: the track itself, 20 like it, a repeat, one without an artist
@@ -98,6 +101,7 @@ print res > $MUSICLI_UI/mode; rm -f $MUSICLI_UI/msg
 out=$($M search "@ band x ")
 check "@artist: the artist's albums, nothing else" eval '[[ $(print -r -- "$out" | tr "\n" "|") == "◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001|◉ Record 2 — Band X · 2002 ::: 2 ::: Band X ::: album:MPREb_alb000002|" ]]'
 check "@artist: album tracks are cached" eval '[[ $(head -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track A1 ::: 3:05 ::: Band X ::: id000000501" && $(tail -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track B1 ::: 1:01 ::: Band X ::: id000000601" ]]'
+check "@artist: up to 60 albums, in the search order" eval '[[ $($M search "@many" | wc -l) -eq 49 && $($M search "@many" | sed -n 2p) == "◉ Record 2 — Many · 2002 ::: "* ]]'
 check "@x: too short, no search" test -z "$(rm -f $MUSICLI_UI/cur; $M search "@x")"
 $M search "@band x" >/dev/null
 alb1=$(print -r -- "$out" | head -1)
