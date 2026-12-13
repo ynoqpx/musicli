@@ -1,11 +1,12 @@
 #!/bin/zsh
 # musiCLI — a terminal music player: YouTube Music search, favorites with an offline cache, history.
-# Tabs: Tab / Shift-Tab (or Alt+1/2/3, a click on a tab). Keys: see the footer, the README or `musicli help`.
+# Tabs: Tab / Shift-Tab (or Alt+1…4, a click on a tab). “@artist” in search lists the artist's albums. Keys: see the footer, the README or `musicli help`.
 : ${MUSICLI_ROOT:=${0:A:h:h}}; . "$MUSICLI_ROOT/lib/env.zsh"
 umask 077
 L="$MUSICLI_ROOT/lib"; S="$MUSICLI_HOME"; R="$MUSICLI_RUN"
 FAV="$L/fav.sh"; IPC="$L/ipc"; SOCK="$MUSICLI_SOCK"; NOW="$MUSICLI_NOW"
 HIST="$S/history.txt"; RES="$S/search"; mkdir -p "$RES"
+ALB="$S/albums"; ALBF="${MUSICLI_ALBUMS:-$S/albums.txt}"; mkdir -p "$ALB"     # album cache, favorite albums
 MAXN=200                                  # how many tracks to fetch per search
 self="${0:A}"; qself=${(qq)self}
 zmodload zsh/datetime zsh/zselect
@@ -64,22 +65,68 @@ spinner() { # $1 = text. Header animation; stops by itself if the search is canc
 }
 
 search() { # $1 = query, $2 = force. One request for 200 tracks; results are cached.
-  local q="$1" f sp
-  (( ${#q} < 2 )) && { list_cur; return; }
+  # “@artist”: the artist's albums instead (Enter opens one, see album_show)
+  setopt localoptions extendedglob
+  local q="$1" f sp a=""
+  if [[ $q == @* ]]; then a=${${q#@}##[[:space:]]#}; a=${a%%[[:space:]]#}; (( ${#a} < 2 )) && { list_cur; return; }
+  else (( ${#q} < 2 )) && { list_cur; return; }; fi
+  # the same query again (back from another tab) keeps the album that was open
+  [[ $2 != force && -s $U/open.res && $q == "$(<"$CURQ" 2>/dev/null)" ]] && { album_show res; return; }
+  rm -f "$U/open.res"
   f="$RES/$(qhash "$q").txt"
   print -rn -- "$q" > "$CURQ"
   if [[ $2 == force || ! -s $f ]]; then
-    spinner "$(msg searching "$q")" >/dev/null &!; sp=$!                                     # spins in the header while searching
-    "$L/ytmusic.sh" "$q" $MAXN > "$f.tmp"
+    if [[ -n $a ]]; then spinner "$(msg alb_searching "$a")" >/dev/null &!; sp=$!
+      "$L/ytmusic.sh" --albums "$a" "$ALB" > "$f.tmp"
+    else spinner "$(msg searching "$q")" >/dev/null &!; sp=$!                                 # spins in the header while searching
+      "$L/ytmusic.sh" "$q" $MAXN > "$f.tmp"; fi
     kill $sp 2>/dev/null; rm -f "$U/busy"; header_text; fzf_post "change-header:$REPLY"
     if [[ -s $f.tmp ]]; then mv "$f.tmp" "$f"; else rm -f "$f.tmp"; fi
     rm -f -- $RES/*.txt(N.om[301,-1]) $RES/*.tmp(N.mh+1)          # search cache: the last 300 queries
+    alb_prune
   fi
-  [[ -s $f ]] || { rm -f "$CUR"; print -r -- "$(msg not_found "$q") ::: "; return; }
+  if [[ ! -s $f ]]; then
+    rm -f "$CUR"; if [[ -n $a ]]; then print -r -- "$(msg alb_none "$a") ::: "; else print -r -- "$(msg not_found "$q") ::: "; fi
+    return
+  fi
   cp "$f" "$CUR"; list_cur
 }
 
-list_now() { getmode; case $REPLY in fav) "$FAV" list;; res) list_cur;; hist) hist_list;; esac }
+# ---------- albums ----------
+alb_prune() { # album cache: the last 500 albums, favorite albums are kept always
+  local f; for f in $ALB/*.txt(N.om[501,-1]); do grep -q -- " ::: album:${f:t:r}\$" "$ALBF" 2>/dev/null || rm -f -- "$f"; done
+}
+album_show() { # $1 = tab: the album open in it ($U/open.TAB: id, title) → its tracks and a “back” line
+  local id t f sp
+  { read -r id; read -r t; } < "$U/open.$1"; f="$ALB/$id.txt"
+  if [[ ! -s $f ]]; then                                  # not cached (yet): read it from YouTube Music
+    spinner "$(msg alb_loading "$t")" >/dev/null &!; sp=$!
+    "$L/ytmusic.sh" --album "$id" "$ALB" >/dev/null
+    kill $sp 2>/dev/null; rm -f "$U/busy"
+  fi
+  if [[ -s $f ]]; then
+    [[ -s $U/msg ]] || msg alb_open "$t" $(wc -l < "$f" | tr -d ' ') > "$U/msg"
+    "$FAV" mark < "$f"
+  else print -r -- "$M[alb_fail] ::: "; fi
+  print -r -- "$M[alb_back] :::  :::  ::: back:"
+  header_text; fzf_post "change-header:$REPLY"
+  return 0
+}
+album_back() { # $1 = tab: close its album → fzf actions
+  rm -f "$U/open.$1"; : > "$U/msg"
+  print -r -- "transform-header($qself header-now)+reload-sync($qself list-now)"
+}
+
+list_now() {
+  getmode
+  case $REPLY in
+    fav)  "$FAV" list ;;
+    alb)  if [[ -s $U/open.alb ]]; then album_show alb
+          else [[ -s $ALBF ]] && "$FAV" album-list || print -r -- "$M[alb_empty] ::: "; fi ;;
+    res)  if [[ -s $U/open.res ]]; then album_show res; else list_cur; fi ;;
+    hist) hist_list ;;
+  esac
+}
 
 # ---------- radio: YouTube Music's endless mix of songs like this one ----------
 playing() { # the playing track → REPLY = id, title in TITLE (empty: nothing plays)
@@ -105,6 +152,8 @@ goto() { # $1 = tab; prints fzf actions. The typed query carries over to the new
   print -r -- $m > "$U/mode"; print -rn -- "$FZF_QUERY" > "$U/q"; : > "$U/msg"
   tablabel $m; p="${REPLY%% *} > "
   case $m in
+    alb)  print -r -- NONE > "$U/spec"    # “@artist” from search filters the albums by that artist
+          print -r -- "enable-search+change-prompt($p)+transform-header($qself header-now)+reload-sync($qself list-now)${${(M)FZF_QUERY:#@*}:++change-query:${FZF_QUERY#@}}" ;;
     fav)  print -r -- FAV > "$U/spec";    print -r -- "enable-search+change-prompt($p)+transform-header($qself header-now)+reload-sync($qself list-now)" ;;
     res)  print -r -- "$CUR" > "$U/spec"; print -r -- "disable-search+change-prompt($p)+transform-header($qself header-now)+reload($qself search-current)" ;;
     hist) print -r -- NONE > "$U/spec";   print -r -- "enable-search+change-prompt($p)+transform-header($qself header-now)+reload-sync($qself list-now)" ;;
@@ -180,7 +229,8 @@ run() {
       $nav \
       --bind "enter:ignore+transform:$q enter {}" --bind "double-click:ignore+transform:$q enter {}" \
       --bind "tab:transform:$q next-tab" --bind "btab:transform:$q prev-tab" \
-      --bind "alt-1:transform:$q go fav" --bind "alt-2:transform:$q go res" --bind "alt-3:transform:$q go hist" \
+      --bind "alt-1:transform:$q go fav" --bind "alt-2:transform:$q go alb" --bind "alt-3:transform:$q go res" --bind "alt-4:transform:$q go hist" \
+      --bind "esc:transform:$q esc" \
       --bind "alt-right:transform:$q next-tab" --bind "alt-left:transform:$q prev-tab" \
       --bind "click-header:transform:$q click" \
       --bind "space:transform:$q space" \
@@ -254,7 +304,7 @@ if [[ -n $MUSICLI_DEBUG && -n $1 ]]; then       # internal and CLI commands: log
 fi
 
 # a key that is not an edit of the query: Space pauses after it (see run)
-[[ -n $FZF_SOCK && -d $U && $1 == (enter|go|next-tab|prev-tab|click|like|ui-radio|lang-toggle|ui-stop|mpv|pause|next|prev) ]] && print 0 > "$U/typing"
+[[ -n $FZF_SOCK && -d $U && $1 == (enter|esc|go|next-tab|prev-tab|click|like|ui-radio|lang-toggle|ui-stop|mpv|pause|next|prev) ]] && print 0 > "$U/typing"
 
 case "$1" in
   # --- internal: called from fzf ---
@@ -268,7 +318,7 @@ case "$1" in
   go)             need_ui; getmode; [[ $REPLY == $2 ]] || goto "$2" ;;
   next-tab|prev-tab)
                   need_ui; getmode; i=${TABS[(ie)$REPLY]}
-                  [[ $1 == next-tab ]] && i=$(( i % 3 + 1 )) || i=$(( (i + 1) % 3 + 1 ))
+                  n=${#TABS}; [[ $1 == next-tab ]] && i=$(( i % n + 1 )) || i=$(( (i + n - 2) % n + 1 ))
                   goto ${TABS[i]} ;;
   click)          # header line 1: the tabs (found by column); line 3: the progress bar, a click seeks there
                   need_ui; line=${FZF_CLICK_HEADER_LINE:-1} col=${FZF_CLICK_HEADER_COLUMN:-0}
@@ -277,8 +327,21 @@ case "$1" in
                   elif (( line == 3 )) && [[ -r $U/barw ]]; then
                     read -r w < "$U/barw"; (( col >= 1 && col <= w )) && mpvcmd seek $(( (col - 1) * 100 / w )) absolute-percent
                   fi ;;
-  enter)          need_ui; getmode
-                  case $REPLY in
+  esc)            # Esc: out of an open album, otherwise it closes the window as always
+                  need_ui; getmode; if [[ -s $U/open.$REPLY ]]; then album_back $REPLY; else print abort; fi ;;
+  enter)          need_ui; getmode; md=$REPLY; l=${2#"$I_FAV "}; l=${l#"$I_ALB "}; id=${l##* ::: }
+                  if [[ $md == (alb|res) && $id == back: ]]; then album_back $md; exit 0; fi
+                  if [[ $md == (alb|res) && $id == album:* ]]; then                 # open the album in this tab
+                    print -rl -- "${id#album:}" "${l%% ::: *}" > "$U/open.$md"; : > "$U/msg"
+                    a=""; [[ $md == alb ]] && a="+clear-query"
+                    print -r -- "transform-header($qself header-now)$a+reload($qself list-now)"; exit 0
+                  fi
+                  if [[ $md == (alb|res) && -s $U/open.$md ]]; then                 # a track of the open album
+                    read -r oid < "$U/open.$md"; soon "$L/play.sh" "$2" "$ALB/$oid.txt"
+                    [[ $md == res && $id =~ '^[A-Za-z0-9_-]{11}$' ]] && hist_add "$(<"$CURQ" 2>/dev/null)" "$(wc -l < "$CUR" | tr -d ' ')"
+                    exit 0
+                  fi
+                  case $md in
                     fav) soon "$L/play.sh" "$2" FAV ;;
                     res) soon "$L/play.sh" "$2" "$CUR"
                          [[ ${2##* ::: } =~ '^[A-Za-z0-9_-]{11}$' ]] && hist_add "$(<"$CURQ" 2>/dev/null)" "$(wc -l < "$CUR" | tr -d ' ')" ;;
@@ -290,7 +353,7 @@ case "$1" in
                   need_ui; getmode; md=$REPLY; l=$2; l=${l#"$I_FAV "}; l=${l#"$I_CACHED "}; id=${l##* ::: } t=${l%% ::: *}
                   if [[ $md == hist || ! $id =~ '^[A-Za-z0-9_-]{11}$' ]]; then playing; id=$REPLY t=$TITLE; fi
                   if [[ -z $id ]]; then print -r -- "$M[radio_none]" > "$U/msg"; print -r -- "transform-header($qself header-now)"; exit 0; fi
-                  print -r -- "$id" > "$U/radio"; print -r -- "$t" > "$U/radiot"; : > "$U/msg"; : > "$U/q"; : > "$CURQ"
+                  print -r -- "$id" > "$U/radio"; print -r -- "$t" > "$U/radiot"; : > "$U/msg"; : > "$U/q"; : > "$CURQ"; rm -f "$U/open.res"
                   print -r -- res > "$U/mode"; print -r -- "$CUR" > "$U/spec"
                   [[ -n $FZF_QUERY ]] && : > "$U/hold"           # clearing the query must not start a search
                   tablabel res; p="${REPLY%% *} > "
@@ -303,7 +366,8 @@ case "$1" in
                   kill $sp 2>/dev/null; rm -f "$U/busy"; header_text; fzf_post "change-header:$REPLY"
                   [[ -s $CUR ]] && list_cur || print -r -- "$(<"$U/msg") ::: " ;;
   like)           need_ui; getmode; [[ $REPLY == hist ]] && exit 0
-                  "$FAV" toggle "$2" > "$U/msg"
+                  id=${2##* ::: }; [[ $id == back: ]] && exit 0
+                  if [[ $id == album:* ]]; then "$FAV" album-toggle "$2" > "$U/msg"; else "$FAV" toggle "$2" > "$U/msg"; fi
                   print -r -- "transform-header($qself header-now)+reload-sync($qself list-now)" ;;
   lang-toggle)    # Ctrl-T / Alt+L: next language in turn, the window redraws without a restart
                   need_ui

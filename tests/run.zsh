@@ -19,10 +19,19 @@ trap cleanup EXIT                       # KEEP=1 keeps the temp folder for inspe
 # -O prints the artist “Band N - Topic” and the duration
 cat > $T/bin/yt-dlp <<'S'
 #!/bin/zsh
-end=30 out="" url="" pr="" dl=1
-while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; --no-simulate) ;; -*) ;; *) url=$1;; esac; shift; done
+end=30 out="" url="" pr="" dl=1 js=""
+while (( $# )); do case $1 in --playlist-end) end=$2; shift;; -o) out=$2; shift;; -O) pr=1; shift;; -J) js=1;; --no-simulate) ;; -*) ;; *) url=$1;; esac; shift; done
 [[ -n $pr && -z $out ]] && dl=0
-if [[ $url == *music.youtube.com/search* ]]; then
+if [[ $url == *nobody* ]]; then :           # finds nothing
+elif [[ $url == *music.youtube.com/search*'#albums' ]]; then   # albums: links only; 3 by “Band X”, 1 by someone else
+  for i in 1 2 3 4; do print "https://music.youtube.com/browse/MPREb_alb00000$i"; done
+elif [[ -n $js && $url == */browse/MPREb_alb* ]]; then   # one album: title, artist, its tracks
+  n=${url##*alb00000}; a="Band X - Topic"; (( n == 4 )) && a="Other"
+  [[ $n == 3 ]] && { print -r -- '{"title":"Album - Record 3","channel":"Band X - Topic","release_year":1999,"entries":[]}'; exit 0; }
+  print -r -- "{\"title\":\"Album - Record $n\",\"channel\":\"$a\",\"release_year\":200$n,\"entries\":[
+    {\"id\":\"id00000050$n\",\"title\":\"Track A$n\",\"duration\":185,\"channel\":\"$a\"},
+    {\"id\":\"id00000060$n\",\"title\":\"Track B$n\",\"duration\":61.0}]}"
+elif [[ $url == *music.youtube.com/search* ]]; then
   for i in {1..$end}; do printf 'Song %d :::  :::  ::: id%09d\n' $i $i; done
 elif [[ $url == *list=RDAMVM* ]]; then     # radio: the track itself, 20 like it, a repeat, one without an artist
   s=${${url#*v=}%%&*}; n=$((10#${s#id}))
@@ -41,13 +50,16 @@ waitfor() { local i; for i in {1..50}; do eval "$1" 2>/dev/null && return 0; sle
 print "tabs"
 print fav > $MUSICLI_UI/mode
 check "clicking the current tab does nothing" test -z "$(FZF_CLICK_HEADER_COLUMN=5 $M click)"
-check "click on “search”" eval '[[ $(FZF_CLICK_HEADER_COLUMN=22 $M click) == disable-search* ]]'
+check "click on “albums”" eval '[[ $(FZF_CLICK_HEADER_COLUMN=22 $M click) == enable-search* && $(<$MUSICLI_UI/mode) == alb ]]'
 print fav > $MUSICLI_UI/mode
-check "click on “history”" eval '[[ $(FZF_CLICK_HEADER_COLUMN=35 $M click) == enable-search*hist* || $(<$MUSICLI_UI/mode) == hist ]]'
+check "click on “search”" eval '[[ $(FZF_CLICK_HEADER_COLUMN=36 $M click) == disable-search* ]]'
 print fav > $MUSICLI_UI/mode
-check "click outside the tabs" test -z "$(FZF_CLICK_HEADER_COLUMN=60 $M click)"
-print fav > $MUSICLI_UI/mode; $M next-tab >/dev/null; m1=$(<$MUSICLI_UI/mode); $M next-tab >/dev/null; m2=$(<$MUSICLI_UI/mode); $M next-tab >/dev/null; m3=$(<$MUSICLI_UI/mode)
-check "Tab cycles fav→res→hist→fav" test "$m1 $m2 $m3" = "res hist fav"
+check "click on “history”" eval '[[ $(FZF_CLICK_HEADER_COLUMN=50 $M click) == enable-search*hist* || $(<$MUSICLI_UI/mode) == hist ]]'
+print fav > $MUSICLI_UI/mode
+check "click outside the tabs" test -z "$(FZF_CLICK_HEADER_COLUMN=75 $M click)"
+print fav > $MUSICLI_UI/mode; ms=()
+for i in 1 2 3 4; do $M next-tab >/dev/null; ms+=$(<$MUSICLI_UI/mode); done
+check "Tab cycles fav→alb→res→hist→fav" test "$ms" = "alb res hist fav"
 $M prev-tab >/dev/null; check "Shift-Tab goes back fav→hist" test "$(<$MUSICLI_UI/mode)" = hist
 check "the query carries over" eval '[[ $(FZF_QUERY="abc" $M go fav >/dev/null; <$MUSICLI_UI/q) == abc ]]'
 
@@ -81,6 +93,33 @@ check "a short query does not search" test -z "$(rm -f $MUSICLI_UI/cur; $M searc
 check "typing alone does not write history" test ! -e $MUSICLI_HOME/history.txt
 check "a repeated query comes from the cache" eval '[[ $(PATH=/usr/bin:/bin $M search "lofi" | wc -l) -eq 200 ]]'
 
+print "albums"
+print res > $MUSICLI_UI/mode; rm -f $MUSICLI_UI/msg
+out=$($M search "@ band x ")
+check "@artist: the artist's albums, nothing else" eval '[[ $(print -r -- "$out" | tr "\n" "|") == "◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001|◉ Record 2 — Band X · 2002 ::: 2 ::: Band X ::: album:MPREb_alb000002|" ]]'
+check "@artist: album tracks are cached" eval '[[ $(head -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track A1 ::: 3:05 ::: Band X ::: id000000501" && $(tail -1 $MUSICLI_HOME/albums/MPREb_alb000001.txt) == "Band X — Track B1 ::: 1:01 ::: Band X ::: id000000601" ]]'
+check "@x: too short, no search" test -z "$(rm -f $MUSICLI_UI/cur; $M search "@x")"
+$M search "@band x" >/dev/null
+alb1=$(print -r -- "$out" | head -1)
+check "Enter on an album opens it" eval '[[ $($M enter "$alb1") == transform-header*reload*list-now* ]]'
+list=$($M list-now)
+check "the album's tracks, “back” last" eval '[[ $(print -r -- "$list" | wc -l) -eq 3 && ${list%%$'"'"'\n'"'"'*} == "Band X — Track A1 ::: "* && ${list##*$'"'"'\n'"'"'} == *" ::: back:" && $(<$MUSICLI_UI/msg) == "Record 1 — Band X · 2001 · 2 tracks" ]]'
+check "the same query keeps the album open" eval '[[ $($M search "@band x" | wc -l) -eq 3 ]]'
+check "Ctrl-L on an album: favorite albums" eval '$M like "$alb1" >/dev/null; [[ $(<$MUSICLI_HOME/albums.txt) == "Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001" && $(<$MUSICLI_UI/msg) == "♥ album added"* ]]'
+check "Esc leaves the album" eval '[[ $($M esc) == transform-header*list-now* && ! -e $MUSICLI_UI/open.res && $($M list-now | head -1) == "♥ ◉ Record 1"* ]]'
+check "Esc elsewhere closes the window" eval '[[ $($M esc) == abort ]]'
+check "Enter on “back” leaves the album" eval '$M enter "$alb1" >/dev/null; $M enter "x ::: ::: ::: back:" >/dev/null; [[ ! -e $MUSICLI_UI/open.res ]]'
+print alb > $MUSICLI_UI/mode
+check "albums tab: favorite albums" eval '[[ $($M list-now) == "♥ ◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001" ]]'
+rm -f $MUSICLI_HOME/albums/MPREb_alb000001.txt
+check "albums tab: Enter opens, clears the filter" eval '[[ $($M enter "♥ ◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001") == *clear-query*reload* ]]'
+check "an album missing from the cache is read again" eval '[[ $($M list-now | head -1) == "Band X — Track A1 ::: "* ]]'
+$M like "♥ ◉ Record 1 — Band X · 2001 ::: 2 ::: Band X ::: album:MPREb_alb000001" >/dev/null; rm -f $MUSICLI_UI/open.alb
+check "Ctrl-L again removes it" eval '[[ ! -s $MUSICLI_HOME/albums.txt && $($M list-now) == "(no albums yet"* ]]'
+check "not an album is not added" eval '[[ $($FAV album-toggle "x ::: ::: ::: id000000001") == "not an album" ]]'
+check "no albums: says so" eval '[[ $(rm -f $MUSICLI_UI/open.res; print res > $MUSICLI_UI/mode; $M search "@nobody here") == "(no albums for “nobody here”"* ]]'
+$M search lofi >/dev/null                # back to the track list the player tests use
+
 print "language"
 check "English by default"         eval '[[ $(MUSICLI_LANG= $M lang) == en ]]'
 check "a Russian locale gives Russian" eval '[[ $(MUSICLI_LANG= LANG=ru_RU.UTF-8 LC_ALL= LC_MESSAGES= MUSICLI_LOCALE0= $M lang) == ru ]]'
@@ -106,6 +145,10 @@ check "queue starts at the selected track and wraps" test "$(get playlist-count)
 check "the selected track comes first" eval '[[ $(get "playlist/0/filename") == *id000000005 ]]'
 check "favorites play from disk"    eval '[[ $(get "playlist/197/filename") == $MUSICLI_HOME/cache/id000000002.m4a && $(get "playlist/2/filename") == $MUSICLI_HOME/cache/id000000007.m4a ]]'
 check "Enter in search writes history" eval '[[ $(head -1 $MUSICLI_HOME/history.txt) == "lofi ::: "*" ::: 200" ]]'
+print -rl -- MPREb_alb000002 "Record 2" > $MUSICLI_UI/open.res
+FZF_SOCK= $M enter "Band X — Track B2 :::  ::: Band X ::: id000000602" >/dev/null
+check "a track of an open album plays the album" eval '[[ $(get playlist-count) == 2 && $(get "playlist/0/filename") == *id000000602 && $(get "playlist/1/filename") == *id000000502 ]]'
+rm -f $MUSICLI_UI/open.res
 print -l "$(line 1)" > $T/short.txt
 $ROOT/lib/play.sh "$(line 99)" $T/short.txt
 check "a track missing from the list plays itself, not another" eval '[[ $(get playlist-count) == 1 && $(get "playlist/0/filename") == *id000000099 ]]'

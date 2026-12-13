@@ -3,14 +3,14 @@
 #   header: line 1 tabs and a message, lines 2–3 the status the ticker keeps in $U/status
 zmodload zsh/net/socket zsh/zselect
 
-TABS=(fav res hist)
+TABS=(fav alb res hist)
 tablabel() { # $1 = tab → REPLY
-  case $1 in fav) REPLY="$I_FAV $M[tab_fav]";; res) REPLY="$I_FIND $M[tab_res]";; hist) REPLY="$I_HIST $M[tab_hist]";; esac
+  case $1 in fav) REPLY="$I_FAV $M[tab_fav]";; alb) REPLY="$I_ALB $M[tab_alb]";; res) REPLY="$I_FIND $M[tab_res]";; hist) REPLY="$I_HIST $M[tab_hist]";; esac
 }
-getmode() { local m=""; [[ -r $U/mode ]] && read -r m < "$U/mode"; [[ $m == (fav|res|hist) ]] || m=fav; REPLY=$m; }
+getmode() { local m=""; [[ -r $U/mode ]] && read -r m < "$U/mode"; [[ $m == (fav|alb|res|hist) ]] || m=fav; REPLY=$m; }
 readfile() { REPLY=""; [[ -r $1 ]] && REPLY=$(<"$1"); return 0; }   # $(<f) does not fork in zsh
 
-# “[1 ♥ favorites]   2 ⌕ search    3 ◷ history   · message”; every tab is its label + 6 columns wide
+# “[1 ♥ favorites]   2 ◉ albums   3 ⌕ search    4 ◷ history   · message”; every tab is its label + 6 columns wide
 tabs_line() { # $1 = current tab, $2 = message → REPLY
   local out="" k n=0
   for k in $TABS; do (( n++ )); tablabel $k

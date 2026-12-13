@@ -6,7 +6,7 @@
 No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zsh.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c66a?style=flat-square)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.3.0-5f8ccf?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.0-5f8ccf?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4fb0a5?style=flat-square)
 ![Shell](https://img.shields.io/badge/made%20with-zsh-c4879a?style=flat-square)
 
@@ -28,8 +28,9 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 
 ## Features
 
-- **Three tabs in one window:** ♥ favorites, ⌕ online search, ◷ history. Your query carries over between tabs: type in favorites, press Tab, and the same query is searched online.
+- **Four tabs in one window:** ♥ favorites, ◉ albums, ⌕ online search, ◷ history. Your query carries over between tabs: type in favorites, press Tab, and the same query is searched online.
 - **Offline favorites.** Ctrl-L saves a track as `Artist — Title` and downloads it in the background (⤓). Downloaded tracks play from disk, no network needed.
+- **Albums.** Search `@artist` (e.g. `@radiohead`) to get the artist's albums instead of a flat list of tracks. Enter opens an album and shows its tracks (Enter plays from that track to the end of the album); Esc goes back. Ctrl-L on an album keeps it in the ◉ albums tab.
 - **Radio.** Ctrl-O on any track plays an endless mix of songs like it (YouTube Music's own radio). If that track is playing, it goes on and the mix follows.
 - **Instant repeat searches.** Up to 200 tracks per query; the last 300 queries are cached.
 - **Music keeps playing** after you close the window. One background `mpv` per user; open as many windows as you like.
@@ -37,7 +38,7 @@ No account, no server, no browser: just `mpv` + `yt-dlp` + `fzf` and a bit of zs
 - **Works the same on macOS and Linux.** No key needs Alt/Option, so nothing to set up in Terminal, iTerm2, kitty or Ghostty.
 - **Light on the battery.** An open window starts no processes while it waits: the status follows mpv's events. Playing costs about what mpv alone does.
 - **Scriptable:** `musicli pause | next | prev | now` for hotkeys and status bars (waybar, polybar, tmux).
-- **Small and private:** about 750 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
+- **Small and private:** about 850 lines of zsh, no telemetry, data stays in `~/.local/share/musicli`.
 
 ## Install
 
@@ -83,17 +84,19 @@ plays: title, place in the queue, a progress bar (click it to seek), time and vo
 | `Shift+→` / `Shift+←` | next / previous track |
 | `Shift+↑` / `Shift+↓` | volume ±5 |
 | `Ctrl-F` / `Ctrl-B` | seek +10 / −10 s; or click the progress bar |
-| `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove |
+| `Ctrl-L` | ♥ add to favorites and download for offline (⤓); again to remove. On an album: keep it in the ◉ albums tab |
 | `Ctrl-O` | radio: songs like the selected track, in the search tab (in history: like the playing one) |
 | `Ctrl-R` | ↻ repeat the current track |
 | `Ctrl-S` | in the search tab: search again, bypassing the cache |
 | `Ctrl-T` | switch language: English ⇄ Russian |
 | `Ctrl-X` | stop |
-| `Ctrl-Q` / `Esc` | close the window (music keeps playing) |
+| `@artist` in search | the artist's albums; `Enter` on an album lists its tracks |
+| `Esc` | in an open album: back to the albums; otherwise closes the window |
+| `Ctrl-Q` | close the window (music keeps playing) |
 
 No key needs Alt, so on a Mac it all works without “Use Option as Meta”. Ctrl+arrows and the F-keys are
 left alone too: macOS gives them to Mission Control and the media keys. Where Alt works, the old keys still
-do: `Alt+1/2/3` tabs, `Alt+N/P` track, `Alt+↑/↓` volume, `Alt+L` language, `Alt+R` radio.
+do: `Alt+1…4` tabs, `Alt+N/P` track, `Alt+↑/↓` volume, `Alt+L` language, `Alt+R` radio.
 
 On macOS the media keys (⏯ ⏭ ⏮), AirPods and Control Center's *Now Playing* control the player as is.
 On Linux install the `mpv-mpris` plugin (`sudo pacman -S mpv-mpris`, `sudo apt install mpv-mpris`): musicli finds
@@ -134,6 +137,7 @@ musicli doctor | paths | version
 |---|---|
 | `~/.local/share/musicli/favorites.txt` | favorites, one per line: `Artist — Title ::: 3:59 ::: Artist ::: id` |
 | `~/.local/share/musicli/cache/` | downloaded favorites |
+| `~/.local/share/musicli/albums.txt`, `albums/` | favorite albums and the album cache (track lists) |
 | `~/.local/share/musicli/history.txt`, `search/` | history and search cache |
 | `$XDG_RUNTIME_DIR/musicli/` (macOS: `$TMPDIR/musicli-<uid>/`) | mpv socket and per-window state (yours only, `0700`) |
 

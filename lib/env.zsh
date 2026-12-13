@@ -1,6 +1,6 @@
 # musiCLI: shared paths, locale, icons and language. Sourced by every script.
 #   MUSICLI_ROOT — the code (found automatically)
-#   MUSICLI_HOME — data: favorites, offline cache, history, search cache
+#   MUSICLI_HOME — data: favorites, favorite albums, offline cache, history, search and album cache
 #   MUSICLI_RUN  — runtime: mpv socket, “now playing”, per-window state
 # Everything can be overridden with environment variables (sandbox, tests).
 export MUSICLI_ROOT
@@ -22,11 +22,11 @@ fi
 
 # Icons: monochrome symbols, not color emoji. MUSICLI_ICONS=ascii for terminals without these glyphs.
 if [[ $MUSICLI_ICONS == ascii ]]; then
-  I_FAV='*' I_CACHED='+' I_PLAY='>' I_PAUSE='||' I_STOP='[]' I_VOL='vol' I_REP='rep' I_FIND='?' I_HIST='@' I_WAIT='..' I_LIVE='live'
+  I_FAV='*' I_CACHED='+' I_PLAY='>' I_PAUSE='||' I_STOP='[]' I_VOL='vol' I_REP='rep' I_FIND='?' I_HIST='@' I_WAIT='..' I_LIVE='live' I_ALB='o'
 else
-  I_FAV='♥' I_CACHED='⤓' I_PLAY='▶' I_PAUSE='❚❚' I_STOP='■' I_VOL='♪' I_REP='↻' I_FIND='⌕' I_HIST='◷' I_WAIT='…' I_LIVE='● live'
+  I_FAV='♥' I_CACHED='⤓' I_PLAY='▶' I_PAUSE='❚❚' I_STOP='■' I_VOL='♪' I_REP='↻' I_FIND='⌕' I_HIST='◷' I_WAIT='…' I_LIVE='● live' I_ALB='◉'
 fi
-export I_FAV I_CACHED I_PLAY I_PAUSE I_STOP I_VOL I_REP I_FIND I_HIST I_WAIT I_LIVE
+export I_FAV I_CACHED I_PLAY I_PAUSE I_STOP I_VOL I_REP I_FIND I_HIST I_WAIT I_LIVE I_ALB
 
 # Run a command in a new session, with no controlling terminal: nothing it starts (mpv, yt-dlp, deno)
 # can open /dev/tty and knock fzf's terminal out of raw mode. macOS has no setsid(1), perl does the same.
